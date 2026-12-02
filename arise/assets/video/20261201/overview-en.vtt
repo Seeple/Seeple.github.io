@@ -1,0 +1,169 @@
+WEBVTT
+
+1
+00:00:00.000 --> 00:00:03.842
+We present ARISE, an augmented reality intervention system
+
+2
+00:00:03.842 --> 00:00:08.362
+featuring action preview and spatial editing based on policy proposal,
+
+3
+00:00:08.362 --> 00:00:13.330
+enabling robot policy adaptation through fine-tuning or residual learning.
+
+4
+00:00:13.480 --> 00:00:22.233
+Across three real-robot tasks, ARISE helps robot policies overcome failures and achieve significantly higher success rates.
+
+5
+00:00:22.367 --> 00:00:25.262
+ARISE builds on a widely recognized insight:
+
+6
+00:00:25.267 --> 00:00:30.213
+timely, targeted corrections are essential for DAgger-style policy adaptation.
+
+7
+00:00:30.233 --> 00:00:34.845
+Yet collecting them is difficult without seeing the policy's upcoming motion:
+
+8
+00:00:34.867 --> 00:00:39.933
+operators must decide both when to intervene and how to correct it.
+
+9
+00:00:40.067 --> 00:00:46.600
+ARISE addresses this through future-motion preview and spatial editing based on policy proposal.
+
+10
+00:00:46.720 --> 00:00:51.634
+For visualization, ARISE aligns the headset and robot coordinate frames,
+
+11
+00:00:53.687 --> 00:01:00.167
+then displays linked trajectory points and virtual grippers that reveal orientation and opening.
+
+12
+00:01:00.300 --> 00:01:06.276
+To edit a trajectory, we select and drag a waypoint; interpolation propagates the correction.
+
+13
+00:01:06.300 --> 00:01:10.770
+Three selection modes cover different situations: fingertip contact,
+
+14
+00:01:10.800 --> 00:01:15.900
+automatic endpoint selection, and a magnified trajectory map.
+
+15
+00:01:15.900 --> 00:01:21.626
+When action preview reveals an impending failure, ARISE pauses execution and inference.
+
+16
+00:01:21.626 --> 00:01:25.803
+The operator edits the trajectory, the robot executes the correction,
+
+17
+00:01:25.803 --> 00:01:29.900
+and normal inference resumes.
+
+18
+00:01:29.900 --> 00:01:32.583
+This interaction works across all three tasks:
+
+19
+00:01:32.583 --> 00:01:36.354
+managing a table, routing a cable, and hanging a Chinese knot.
+
+20
+00:01:36.354 --> 00:01:44.433
+In each case, spatial edits repair local failures before autonomous execution continues.
+
+21
+00:01:44.767 --> 00:01:50.388
+Each intervention records the original proposal together with its corrected trajectory.
+
+22
+00:01:50.400 --> 00:01:54.834
+The same correction data supports two routes for policy adaptation.
+
+23
+00:01:54.867 --> 00:01:59.290
+For fine-tuning, the executed corrections become target actions.
+
+24
+00:01:59.300 --> 00:02:03.293
+We mix them with offline demonstrations and earlier corrections.
+
+25
+00:02:03.300 --> 00:02:09.857
+Masked denoising supervises the corrected actions and updates the policy for the next rollout round.
+
+26
+00:02:09.867 --> 00:02:16.109
+Residual adaptation learns waypoint offsets between the aligned original and corrected plans.
+
+27
+00:02:16.133 --> 00:02:21.966
+We train a compact predictor on these paired corrections, while keeping the base policy frozen.
+
+28
+00:02:21.967 --> 00:02:29.867
+At deployment, its predicted offsets combine with the base plan to produce the corrected action chunk.
+
+29
+00:02:30.000 --> 00:02:33.433
+ARISE achieves strong robot policy adaptation.
+
+30
+00:02:33.767 --> 00:02:39.472
+Across three tasks, mean success reaches 91.9% with fine-tuning,
+
+31
+00:02:39.567 --> 00:02:43.674
+and 85.3% with residual adaptation.
+
+32
+00:02:43.767 --> 00:02:49.900
+Both adaptation routes outperform takeover baselines within two update rounds.
+
+33
+00:02:50.033 --> 00:02:55.758
+Both adaptation routes learn to correct failure patterns encountered by the original policy.
+
+34
+00:02:55.767 --> 00:03:03.900
+Across the three tasks, both routes improve success over successive rounds, with strong early residual gains.
+
+35
+00:03:04.033 --> 00:03:10.941
+Unlike takeover, ARISE lets operators inspect faulty future motion and edit it before execution.
+
+36
+00:03:10.967 --> 00:03:19.400
+At round two, ARISE fine-tuning exceeds the strongest takeover baseline by 11.7 to 15 percentage points.
+
+37
+00:03:19.400 --> 00:03:26.488
+Among successful first-round rollouts, ARISE fine-tuning achieves higher one-pass rates across all three tasks.
+
+38
+00:03:26.488 --> 00:03:35.267
+Anticipatory corrections help the policy pass bottlenecks directly, reducing retries.
+
+39
+00:03:35.267 --> 00:03:39.423
+ARISE produces smoother motion in successful autonomous rollouts.
+
+40
+00:03:39.423 --> 00:03:49.267
+On Manage Table, three common smoothness measures indicate that ARISE reduces motion jitter.
+
+41
+00:03:49.400 --> 00:03:55.773
+Representative knot-hanging rollouts illustrate local repair while preserving useful approach motion.
+
+42
+00:03:55.800 --> 00:04:02.167
+Spatial editing provides a reference for correcting failure without replacing the entire strategy.

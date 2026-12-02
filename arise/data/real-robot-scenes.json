@@ -1,0 +1,516 @@
+{
+  "version": 1,
+  "coordinateSpace": "Normalized 2-D coordinates in the full 1920\u00d71080 paused video frame.",
+  "angleConvention": "Clockwise degrees; 0 means gripper body extends above the endpoint.",
+  "notice": "Interactive overlays are hand-traced 2-D projections of recorded proposals, aligned to the paused view. They are not recovered 3-D robot states. Matching the endpoint reveals the recorded full corrected trajectory; playback then continues with the recorded robot execution.",
+  "tasks": [
+    {
+      "id": "knot",
+      "title": "Hang Chinese Knot",
+      "label": "Hang Chinese Knot",
+      "video": "assets/video/20261201/knot.mp4",
+      "poster": "assets/images/20261201/knot.webp",
+      "duration": 6.666666666666667,
+      "width": 1920,
+      "height": 1080,
+      "edits": [
+        {
+          "id": "knot-1",
+          "pauseTime": 2.2,
+          "resumeTime": 4.2,
+          "targetTime": 3.6666666666666665,
+          "pauseFrame": "assets/images/20261202/knot-1-pause.webp",
+          "targetFrame": "assets/images/20261202/knot-1-target.webp",
+          "baseWaypoints": [
+            [
+              0.4979167,
+              0.4962963
+            ],
+            [
+              0.4796875,
+              0.487963
+            ],
+            [
+              0.4609375,
+              0.4777778
+            ],
+            [
+              0.4416667,
+              0.4703704
+            ],
+            [
+              0.4213542,
+              0.4722222
+            ],
+            [
+              0.4010417,
+              0.4777778
+            ],
+            [
+              0.38125,
+              0.4861111
+            ],
+            [
+              0.3609375,
+              0.4925926
+            ],
+            [
+              0.3411458,
+              0.4944444
+            ]
+          ],
+          "targetWaypoints": [
+            [
+              0.4979167,
+              0.4962963
+            ],
+            [
+              0.478125,
+              0.4814815
+            ],
+            [
+              0.4572917,
+              0.4712963
+            ],
+            [
+              0.4369792,
+              0.4638889
+            ],
+            [
+              0.4145833,
+              0.4648148
+            ],
+            [
+              0.3921875,
+              0.4722222
+            ],
+            [
+              0.3697917,
+              0.4796296
+            ],
+            [
+              0.3458333,
+              0.4851852
+            ],
+            [
+              0.3229167,
+              0.4888889
+            ]
+          ],
+          "selected": 8,
+          "anchor": 0,
+          "baseAngle": 2,
+          "targetAngle": 4,
+          "initialZoom": 2.0,
+          "tolerances": {
+            "position": 0.0035,
+            "angle": 1
+          },
+          "annotationUncertainty": {
+            "positionPixels": 12,
+            "angleDegrees": 8
+          },
+          "note": "The complete visible leftward proposal is traced from the fixed white anchor to its leftmost endpoint. The correction is a small left/up displacement in the paused image.",
+          "recordedTargetWaypoints": [
+            [
+              0.5127507,
+              0.509137
+            ],
+            [
+              0.4931774,
+              0.4939265
+            ],
+            [
+              0.472533,
+              0.4832959
+            ],
+            [
+              0.4523855,
+              0.4754407
+            ],
+            [
+              0.4301025,
+              0.4758242
+            ],
+            [
+              0.4077703,
+              0.4826545
+            ],
+            [
+              0.3854382,
+              0.4894848
+            ],
+            [
+              0.3615659,
+              0.4944356
+            ],
+            [
+              0.3387438,
+              0.4975695
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cable",
+      "title": "Cable Routing",
+      "label": "Cable Routing",
+      "video": "assets/video/20261201/cable.mp4",
+      "poster": "assets/images/20261201/cable.webp",
+      "duration": 11.566666666666666,
+      "width": 1920,
+      "height": 1080,
+      "edits": [
+        {
+          "id": "cable-1",
+          "pauseTime": 4.033333333333333,
+          "resumeTime": 5.8,
+          "targetTime": 5.666666666666667,
+          "pauseFrame": "assets/images/20261202/cable-1-pause.webp",
+          "targetFrame": "assets/images/20261202/cable-1-target.webp",
+          "baseWaypoints": [
+            [
+              0.5453125,
+              0.5833333
+            ],
+            [
+              0.5494792,
+              0.6018519
+            ],
+            [
+              0.5578125,
+              0.625
+            ],
+            [
+              0.565625,
+              0.6481481
+            ],
+            [
+              0.5713542,
+              0.6712963
+            ],
+            [
+              0.5729167,
+              0.6944444
+            ],
+            [
+              0.5713542,
+              0.7203704
+            ],
+            [
+              0.5666667,
+              0.7462963
+            ]
+          ],
+          "targetWaypoints": [
+            [
+              0.5453125,
+              0.5833333
+            ],
+            [
+              0.5588542,
+              0.6037037
+            ],
+            [
+              0.5723958,
+              0.6259259
+            ],
+            [
+              0.584375,
+              0.6462963
+            ],
+            [
+              0.5927083,
+              0.6666667
+            ],
+            [
+              0.5848958,
+              0.6935185
+            ],
+            [
+              0.5734375,
+              0.7222222
+            ],
+            [
+              0.5614583,
+              0.7481481
+            ]
+          ],
+          "selected": 7,
+          "anchor": 0,
+          "baseAngle": 9,
+          "targetAngle": 12,
+          "initialZoom": 2.2,
+          "tolerances": {
+            "position": 0.0015,
+            "angle": 1
+          },
+          "annotationUncertainty": {
+            "positionPixels": 12,
+            "angleDegrees": 8
+          },
+          "note": "Most of the visible correction is at interior waypoints. The endpoint target retains the small image-space displacement; matching it reveals the full corrected path.",
+          "recordedTargetWaypoints": [
+            [
+              0.5298421,
+              0.5448337
+            ],
+            [
+              0.5436791,
+              0.5653581
+            ],
+            [
+              0.5575233,
+              0.5877639
+            ],
+            [
+              0.569773,
+              0.6083078
+            ],
+            [
+              0.578319,
+              0.6288973
+            ],
+            [
+              0.5704887,
+              0.6562727
+            ],
+            [
+              0.5589619,
+              0.6855747
+            ],
+            [
+              0.5468952,
+              0.7120615
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "table",
+      "title": "Manage Table",
+      "label": "Manage Table",
+      "video": "assets/video/20261201/table.mp4",
+      "poster": "assets/images/20261201/table.webp",
+      "duration": 23.9,
+      "width": 1920,
+      "height": 1080,
+      "edits": [
+        {
+          "id": "table-1",
+          "pauseTime": 2.7,
+          "resumeTime": 4.8,
+          "targetTime": 4.333333333333333,
+          "pauseFrame": "assets/images/20261202/table-1-pause.webp",
+          "targetFrame": "assets/images/20261202/table-1-target.webp",
+          "baseWaypoints": [
+            [
+              0.46875,
+              0.4694444
+            ],
+            [
+              0.4604167,
+              0.4814815
+            ],
+            [
+              0.4536458,
+              0.4953704
+            ],
+            [
+              0.446875,
+              0.5092593
+            ],
+            [
+              0.4411458,
+              0.5259259
+            ],
+            [
+              0.4369792,
+              0.5444444
+            ],
+            [
+              0.434375,
+              0.562963
+            ]
+          ],
+          "targetWaypoints": [
+            [
+              0.46875,
+              0.4694444
+            ],
+            [
+              0.4583333,
+              0.4824074
+            ],
+            [
+              0.4479167,
+              0.4962963
+            ],
+            [
+              0.4390625,
+              0.5092593
+            ],
+            [
+              0.4307292,
+              0.5240741
+            ],
+            [
+              0.4223958,
+              0.5388889
+            ],
+            [
+              0.4166667,
+              0.5555556
+            ]
+          ],
+          "selected": 6,
+          "anchor": 0,
+          "baseAngle": -4,
+          "targetAngle": -10,
+          "initialZoom": 2.2,
+          "tolerances": {
+            "position": 0.0035,
+            "angle": 2
+          },
+          "annotationUncertainty": {
+            "positionPixels": 12,
+            "angleDegrees": 8
+          },
+          "note": "First correction: the visible proposal endpoint shifts left beside the drawer. The fixed starting waypoint remains at the visible white anchor.",
+          "recordedTargetWaypoints": [
+            [
+              0.5016557,
+              0.4774552
+            ],
+            [
+              0.4912207,
+              0.4900088
+            ],
+            [
+              0.4807775,
+              0.5034799
+            ],
+            [
+              0.4718906,
+              0.5160769
+            ],
+            [
+              0.4635035,
+              0.5305234
+            ],
+            [
+              0.4551163,
+              0.5449698
+            ],
+            [
+              0.449293,
+              0.5613235
+            ]
+          ]
+        },
+        {
+          "id": "table-2",
+          "pauseTime": 17.0,
+          "resumeTime": 18.1,
+          "targetTime": 17.933333333333334,
+          "pauseFrame": "assets/images/20261202/table-2-pause.webp",
+          "targetFrame": "assets/images/20261202/table-2-target.webp",
+          "baseWaypoints": [
+            [
+              0.4567708,
+              0.5222222
+            ],
+            [
+              0.4557292,
+              0.5361111
+            ],
+            [
+              0.4536458,
+              0.5481481
+            ],
+            [
+              0.4505208,
+              0.562037
+            ],
+            [
+              0.446875,
+              0.575
+            ],
+            [
+              0.4427083,
+              0.587037
+            ]
+          ],
+          "targetWaypoints": [
+            [
+              0.4567708,
+              0.5222222
+            ],
+            [
+              0.459375,
+              0.5462963
+            ],
+            [
+              0.4619792,
+              0.5703704
+            ],
+            [
+              0.4651042,
+              0.5962963
+            ],
+            [
+              0.46875,
+              0.6240741
+            ],
+            [
+              0.4729167,
+              0.6518519
+            ]
+          ],
+          "selected": 5,
+          "anchor": 0,
+          "baseAngle": -8,
+          "targetAngle": -15,
+          "initialZoom": 2.0,
+          "tolerances": {
+            "position": 0.004,
+            "angle": 2
+          },
+          "annotationUncertainty": {
+            "positionPixels": 12,
+            "angleDegrees": 8
+          },
+          "note": "Second correction: the short downward proposal extends toward the table. This event is retained before playback continues to the final task outcome.",
+          "recordedTargetWaypoints": [
+            [
+              0.4943473,
+              0.4769819
+            ],
+            [
+              0.4968798,
+              0.5021061
+            ],
+            [
+              0.4994123,
+              0.5272303
+            ],
+            [
+              0.5024734,
+              0.5542946
+            ],
+            [
+              0.5060629,
+              0.5832991
+            ],
+            [
+              0.5101946,
+              0.6123158
+            ]
+          ]
+        }
+      ]
+    }
+  ]
+}
