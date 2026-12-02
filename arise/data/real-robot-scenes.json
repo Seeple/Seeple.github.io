@@ -8,8 +8,8 @@
       "id": "knot",
       "title": "Hang Chinese Knot",
       "label": "Hang Chinese Knot",
-      "video": "assets/video/20261201/knot.mp4",
-      "poster": "assets/images/20261201/knot.webp",
+      "video": "assets/video/20261202-refine/knot.mp4",
+      "poster": "assets/images/20261202-refine/knot.webp",
       "duration": 6.666666666666667,
       "width": 1920,
       "height": 1080,
@@ -19,89 +19,89 @@
           "pauseTime": 2.2,
           "resumeTime": 4.2,
           "targetTime": 3.6666666666666665,
-          "pauseFrame": "assets/images/20261202/knot-1-pause.webp",
-          "targetFrame": "assets/images/20261202/knot-1-target.webp",
+          "pauseFrame": "assets/images/20261202-refine/knot-1-pause.webp",
+          "targetFrame": "assets/images/20261202-refine/knot-1-target.webp",
           "baseWaypoints": [
             [
-              0.4979167,
-              0.4962963
+              0.3959617,
+              0.5082249
             ],
             [
-              0.4796875,
-              0.487963
+              0.3805133,
+              0.5011628
             ],
             [
-              0.4609375,
-              0.4777778
+              0.3646235,
+              0.4925312
             ],
             [
-              0.4416667,
-              0.4703704
+              0.3482922,
+              0.4862538
             ],
             [
-              0.4213542,
-              0.4722222
+              0.3310783,
+              0.4878231
             ],
             [
-              0.4010417,
-              0.4777778
+              0.3138643,
+              0.4925312
             ],
             [
-              0.38125,
-              0.4861111
+              0.2970917,
+              0.4995934
             ],
             [
-              0.3609375,
-              0.4925926
+              0.2798777,
+              0.5050862
             ],
             [
-              0.3411458,
-              0.4944444
+              0.2631051,
+              0.5066555
             ]
           ],
           "targetWaypoints": [
             [
-              0.4979167,
-              0.4962963
+              0.3959617,
+              0.5082249
             ],
             [
-              0.478125,
-              0.4814815
+              0.3791891,
+              0.49567
             ],
             [
-              0.4572917,
-              0.4712963
+              0.3615338,
+              0.4870385
             ],
             [
-              0.4369792,
-              0.4638889
+              0.3443198,
+              0.480761
             ],
             [
-              0.4145833,
-              0.4648148
+              0.3253403,
+              0.4815457
             ],
             [
-              0.3921875,
-              0.4722222
+              0.3063607,
+              0.4878231
             ],
             [
-              0.3697917,
-              0.4796296
+              0.2873812,
+              0.4941006
             ],
             [
-              0.3458333,
-              0.4851852
+              0.2670776,
+              0.4988087
             ],
             [
-              0.3229167,
-              0.4888889
+              0.2476567,
+              0.5019474
             ]
           ],
           "selected": 8,
           "anchor": 0,
           "baseAngle": 2,
           "targetAngle": 4,
-          "initialZoom": 2.0,
+          "initialZoom": 1,
           "tolerances": {
             "position": 0.0035,
             "angle": 1
@@ -113,42 +113,60 @@
           "note": "The complete visible leftward proposal is traced from the fixed white anchor to its leftmost endpoint. The correction is a small left/up displacement in the paused image.",
           "recordedTargetWaypoints": [
             [
-              0.5127507,
-              0.509137
+              0.4085329,
+              0.5191069
             ],
             [
-              0.4931774,
-              0.4939265
+              0.3919454,
+              0.5062166
             ],
             [
-              0.472533,
-              0.4832959
+              0.3744501,
+              0.4972076
             ],
             [
-              0.4523855,
-              0.4754407
+              0.357376,
+              0.4905507
             ],
             [
-              0.4301025,
-              0.4758242
+              0.3384921,
+              0.4908757
             ],
             [
-              0.4077703,
-              0.4826545
+              0.3195666,
+              0.496664
             ],
             [
-              0.3854382,
-              0.4894848
+              0.300641,
+              0.5024524
             ],
             [
-              0.3615659,
-              0.4944356
+              0.2804102,
+              0.5066481
             ],
             [
-              0.3387438,
-              0.4975695
+              0.2610695,
+              0.5093039
             ]
-          ]
+          ],
+          "executeEnd": 5.566666666666666
+        }
+      ],
+      "playbackSegments": [
+        {
+          "start": 0.0,
+          "end": 4.2,
+          "state": "inference"
+        },
+        {
+          "start": 4.2,
+          "end": 5.566666666666666,
+          "state": "execute-edited"
+        },
+        {
+          "start": 5.566666666666666,
+          "end": 6.666666666666667,
+          "state": "inference"
         }
       ]
     },
@@ -156,8 +174,8 @@
       "id": "cable",
       "title": "Cable Routing",
       "label": "Cable Routing",
-      "video": "assets/video/20261201/cable.mp4",
-      "poster": "assets/images/20261201/cable.webp",
+      "video": "assets/video/20261202-refine/cable.mp4",
+      "poster": "assets/images/20261202-refine/cable.webp",
       "duration": 11.566666666666666,
       "width": 1920,
       "height": 1080,
@@ -167,8 +185,8 @@
           "pauseTime": 4.033333333333333,
           "resumeTime": 5.8,
           "targetTime": 5.666666666666667,
-          "pauseFrame": "assets/images/20261202/cable-1-pause.webp",
-          "targetFrame": "assets/images/20261202/cable-1-target.webp",
+          "pauseFrame": "assets/images/20261202-refine/cable-1-pause.webp",
+          "targetFrame": "assets/images/20261202-refine/cable-1-target.webp",
           "baseWaypoints": [
             [
               0.5453125,
@@ -241,7 +259,7 @@
           "anchor": 0,
           "baseAngle": 9,
           "targetAngle": 12,
-          "initialZoom": 2.2,
+          "initialZoom": 1,
           "tolerances": {
             "position": 0.0015,
             "angle": 1
@@ -284,7 +302,25 @@
               0.5468952,
               0.7120615
             ]
-          ]
+          ],
+          "executeEnd": 7.133333333333333
+        }
+      ],
+      "playbackSegments": [
+        {
+          "start": 0.0,
+          "end": 5.8,
+          "state": "inference"
+        },
+        {
+          "start": 5.8,
+          "end": 7.133333333333333,
+          "state": "execute-edited"
+        },
+        {
+          "start": 7.133333333333333,
+          "end": 11.566666666666666,
+          "state": "inference"
         }
       ]
     },
@@ -292,8 +328,8 @@
       "id": "table",
       "title": "Manage Table",
       "label": "Manage Table",
-      "video": "assets/video/20261201/table.mp4",
-      "poster": "assets/images/20261201/table.webp",
+      "video": "assets/video/20261202-refine/table.mp4",
+      "poster": "assets/images/20261202-refine/table.webp",
       "duration": 23.9,
       "width": 1920,
       "height": 1080,
@@ -303,73 +339,73 @@
           "pauseTime": 2.7,
           "resumeTime": 4.8,
           "targetTime": 4.333333333333333,
-          "pauseFrame": "assets/images/20261202/table-1-pause.webp",
-          "targetFrame": "assets/images/20261202/table-1-target.webp",
+          "pauseFrame": "assets/images/20261202-refine/table-1-pause.webp",
+          "targetFrame": "assets/images/20261202-refine/table-1-target.webp",
           "baseWaypoints": [
             [
-              0.46875,
-              0.4694444
+              0.391933,
+              0.3901746
             ],
             [
-              0.4604167,
-              0.4814815
+              0.3849886,
+              0.4002054
             ],
             [
-              0.4536458,
-              0.4953704
+              0.3793462,
+              0.4117795
             ],
             [
-              0.446875,
-              0.5092593
+              0.3737039,
+              0.4233536
             ],
             [
-              0.4411458,
-              0.5259259
+              0.3689295,
+              0.4372425
             ],
             [
-              0.4369792,
-              0.5444444
+              0.3654573,
+              0.4526746
             ],
             [
-              0.434375,
-              0.562963
+              0.3632872,
+              0.4681067
             ]
           ],
           "targetWaypoints": [
             [
-              0.46875,
-              0.4694444
+              0.391933,
+              0.3901746
             ],
             [
-              0.4583333,
-              0.4824074
+              0.3832525,
+              0.4009771
             ],
             [
-              0.4479167,
-              0.4962963
+              0.3745719,
+              0.4125511
             ],
             [
-              0.4390625,
-              0.5092593
+              0.3671934,
+              0.4233536
             ],
             [
-              0.4307292,
-              0.5240741
+              0.360249,
+              0.4356993
             ],
             [
-              0.4223958,
-              0.5388889
+              0.3533045,
+              0.448045
             ],
             [
-              0.4166667,
-              0.5555556
+              0.3485302,
+              0.4619338
             ]
           ],
           "selected": 6,
           "anchor": 0,
           "baseAngle": -4,
           "targetAngle": -10,
-          "initialZoom": 2.2,
+          "initialZoom": 1,
           "tolerances": {
             "position": 0.0035,
             "angle": 2
@@ -381,99 +417,100 @@
           "note": "First correction: the visible proposal endpoint shifts left beside the drawer. The fixed starting waypoint remains at the visible white anchor.",
           "recordedTargetWaypoints": [
             [
-              0.5016557,
-              0.4774552
+              0.4193544,
+              0.3968502
             ],
             [
-              0.4912207,
-              0.4900088
+              0.4106586,
+              0.4073116
             ],
             [
-              0.4807775,
-              0.5034799
+              0.401956,
+              0.4185374
             ],
             [
-              0.4718906,
-              0.5160769
+              0.3945502,
+              0.429035
             ],
             [
-              0.4635035,
-              0.5305234
+              0.3875609,
+              0.4410737
             ],
             [
-              0.4551163,
-              0.5449698
+              0.3805716,
+              0.4531124
             ],
             [
-              0.449293,
-              0.5613235
+              0.3757188,
+              0.4667405
             ]
-          ]
+          ],
+          "executeEnd": 6.333333333333333
         },
         {
           "id": "table-2",
           "pauseTime": 17.0,
           "resumeTime": 18.1,
           "targetTime": 17.933333333333334,
-          "pauseFrame": "assets/images/20261202/table-2-pause.webp",
-          "targetFrame": "assets/images/20261202/table-2-target.webp",
+          "pauseFrame": "assets/images/20261202-refine/table-2-pause.webp",
+          "targetFrame": "assets/images/20261202-refine/table-2-target.webp",
           "baseWaypoints": [
             [
-              0.4567708,
-              0.5222222
+              0.4327257,
+              0.3594276
             ],
             [
-              0.4557292,
-              0.5361111
+              0.4318576,
+              0.3710017
             ],
             [
-              0.4536458,
-              0.5481481
+              0.4301215,
+              0.3810325
             ],
             [
-              0.4505208,
-              0.562037
+              0.4275174,
+              0.3926066
             ],
             [
-              0.446875,
-              0.575
+              0.4244792,
+              0.4034091
             ],
             [
-              0.4427083,
-              0.587037
+              0.4210069,
+              0.41344
             ]
           ],
           "targetWaypoints": [
             [
-              0.4567708,
-              0.5222222
+              0.4327257,
+              0.3594276
             ],
             [
-              0.459375,
-              0.5462963
+              0.4348958,
+              0.3794893
             ],
             [
-              0.4619792,
-              0.5703704
+              0.437066,
+              0.3995511
             ],
             [
-              0.4651042,
-              0.5962963
+              0.4396701,
+              0.421156
             ],
             [
-              0.46875,
-              0.6240741
+              0.4427083,
+              0.4443042
             ],
             [
-              0.4729167,
-              0.6518519
+              0.4461806,
+              0.4674523
             ]
           ],
           "selected": 5,
           "anchor": 0,
           "baseAngle": -8,
           "targetAngle": -15,
-          "initialZoom": 2.0,
+          "initialZoom": 1,
           "tolerances": {
             "position": 0.004,
             "angle": 2
@@ -485,32 +522,61 @@
           "note": "Second correction: the short downward proposal extends toward the table. This event is retained before playback continues to the final task outcome.",
           "recordedTargetWaypoints": [
             [
-              0.4943473,
-              0.4769819
+              0.4640394,
+              0.3217274
             ],
             [
-              0.4968798,
-              0.5021061
+              0.4661499,
+              0.3426642
             ],
             [
-              0.4994123,
-              0.5272303
+              0.4682603,
+              0.363601
             ],
             [
-              0.5024734,
-              0.5542946
+              0.4708111,
+              0.3861546
             ],
             [
-              0.5060629,
-              0.5832991
+              0.4738024,
+              0.410325
             ],
             [
-              0.5101946,
-              0.6123158
+              0.4772455,
+              0.4345056
             ]
-          ]
+          ],
+          "executeEnd": 19.333333333333332
+        }
+      ],
+      "playbackSegments": [
+        {
+          "start": 0.0,
+          "end": 4.8,
+          "state": "inference"
+        },
+        {
+          "start": 4.8,
+          "end": 6.333333333333333,
+          "state": "execute-edited"
+        },
+        {
+          "start": 6.333333333333333,
+          "end": 18.1,
+          "state": "inference"
+        },
+        {
+          "start": 18.1,
+          "end": 19.333333333333332,
+          "state": "execute-edited"
+        },
+        {
+          "start": 19.333333333333332,
+          "end": 23.9,
+          "state": "inference"
         }
       ]
     }
-  ]
+  ],
+  "mediaRevision": "20261202-refine-clean-fixed-crop"
 }

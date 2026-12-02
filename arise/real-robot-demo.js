@@ -1,4 +1,4 @@
-/* Recorded robot footage with a frame-aligned 2D matching exercise.
+/* Recorded robot footage with image-space position and a 3D orientation preview.
  * No robot connection; playback and target matching do not measure control quality.
  */
 (function (global) {
@@ -8,7 +8,6 @@
   let serial = 0;
   const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
   const radians = d => d * Math.PI / 180;
-  const angleDiff = (a, b) => ((a - b + 540) % 360 + 360) % 360 - 180;
   const escape = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const clone = x => JSON.parse(JSON.stringify(x));
   const safePath = p => typeof p === 'string' && /^(?:assets|data)\/[a-zA-Z0-9_.\/-]+$/.test(p) && !p.split('/').includes('..');
@@ -28,6 +27,7 @@
         if (![edit.pauseTime, edit.resumeTime, edit.baseAngle, edit.targetAngle].every(Number.isFinite) || edit.pauseTime < 0 || edit.pauseTime <= previousResume || edit.resumeTime <= edit.pauseTime || (task.duration && edit.resumeTime >= task.duration)) throw Error('Invalid edit timing.');
         if (!safePath(edit.pauseFrame) || !safePath(edit.targetFrame)) throw Error('Missing recorded edit frame.');
         if (!(edit.tolerances?.position > 0 && edit.tolerances.position < .2 && edit.tolerances?.angle > 0 && edit.tolerances.angle <= 30)) throw Error('Invalid matching tolerance.');
+        ['baseOrientation','targetOrientation'].forEach(key=>{if(edit[key]&&(!Array.isArray(edit[key])||edit[key].length!==4||!edit[key].every(Number.isFinite)||Math.hypot(...edit[key])<1e-9))throw Error('Invalid orientation reference.');});
         if (base.slice(0, edit.anchor + 1).some((p, i) => Math.hypot(p[0] - target[i][0], p[1] - target[i][1]) > .0001)) throw Error('The fixed prefix must agree in both projections.');
         previousResume = edit.resumeTime;
       });
@@ -39,28 +39,32 @@
     if (!container?.ownerDocument) throw new TypeError('A container element is required.');
     instances.get(container)?.destroy();
     const doc = container.ownerDocument, win = doc.defaultView;
+    const Pose = win.ARISE3D;
+    if (!Pose) throw Error('Load orientation-3d.js before the recorded demonstration.');
     const uid = `rr-${++serial}`, abort = new win.AbortController();
     let tasks = [], taskIndex = 0, editIndex = 0, phase = 'loading', operation = 'position';
-    let points = [], angle = 0, matched = { position: false, orientation: false };
+    let points = [], orientation = Pose.identity(), axis = 'z', matched = { position: false, orientation: false };
     let touched = { position: false, orientation: false }, zoom = 1, pan = 0, drag = null, hand = null;
     let epoch = 0, timer = 0, frameCallback = 0, allowedSeek = null, destroyed = false;
     let waiting = new Set(), failedMessage = '';
+    let zoomFocus = [.5,.5];
     container.classList.add('real-robot-demo');
     container.innerHTML = `
       <div class="rr-task-tabs" role="tablist" aria-label="Recorded robot task"></div>
       <div class="rr-layout">
         <div class="rr-player">
           <div class="rr-stage">
-            <div class="rr-world"><video class="rr-video" muted playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" aria-label="Recorded robot task"></video><img class="rr-pause-frame" alt="Recorded frame at the start of human editing" hidden><svg class="rr-canvas" viewBox="0 0 960 540" role="group" tabindex="0" aria-label="Edit the selected trajectory endpoint" aria-describedby="${uid}-hint ${uid}-keys" hidden></svg></div>
+            <div class="rr-world"><video class="rr-video" muted playsinline preload="none" disablepictureinpicture disableremoteplayback tabindex="-1" aria-label="Recorded robot task"></video><img class="rr-pause-frame" alt="Recorded frame at the start of human editing" hidden></div><svg class="rr-canvas" viewBox="0 0 960 540" role="group" tabindex="0" aria-label="Edit the selected trajectory endpoint" aria-describedby="${uid}-hint ${uid}-keys" hidden></svg>
             <div class="rr-view-controls" aria-label="View controls"><div role="group" aria-label="Pan view"><span>Pan</span><button type="button" data-view="left" aria-label="Pan view left">←</button><button type="button" data-view="right" aria-label="Pan view right">→</button></div><div role="group" aria-label="Zoom view"><span>Zoom</span><button type="button" data-view="out" aria-label="Zoom out">−</button><button type="button" data-view="in" aria-label="Zoom toward trajectory">+</button></div></div>
             <div class="rr-prompt" role="status" aria-live="polite">Loading recorded tasks…</div>
           </div>
           <div class="rr-controls"><div class="rr-operations" role="group" aria-label="Edit operation"><button type="button" data-operation="position" aria-pressed="true">Position</button><button type="button" data-operation="orientation" aria-pressed="false">Orientation</button></div><div class="rr-play-controls"><button type="button" data-action="restart">Restart</button><button type="button" class="rr-primary" data-action="primary" disabled>Start video</button></div></div>
+          <div class="rr-axis-controls" role="group" aria-label="Rotation axis"><span>Rotation axis</span><button type="button" data-axis="x" aria-pressed="false">X · Roll</button><button type="button" data-axis="y" aria-pressed="false">Y · Pitch</button><button type="button" data-axis="z" aria-pressed="true">Z · Yaw</button></div>
           <p class="rr-hint" id="${uid}-hint"></p>
         </div>
-        <aside class="rr-reference" aria-label="Editing target"><h4>Match the recorded edit</h4><p class="rr-edit-number"></p><div class="rr-target-image"><img alt="Recorded result after the human edit" loading="lazy"><span>Recorded result</span></div><ol class="rr-checklist"><li data-match="position"><span class="rr-check-icon" aria-hidden="true">1</span><div><strong>Position</strong><span class="rr-match-detail">Move to the dashed target</span></div></li><li data-match="orientation"><span class="rr-check-icon" aria-hidden="true">2</span><div><strong>Orientation</strong><span class="rr-match-detail">Align the gripper</span></div></li></ol><p class="rr-source-note"></p></aside>
+        <aside class="rr-reference" aria-label="Robot status and editing target"><h4>Policy status</h4><p class="rr-phase" role="status" aria-live="polite"></p><p class="rr-edit-number"></p><div class="rr-target-image"><img alt="Recorded task and correction reference" loading="lazy"><span>Recorded result</span></div><ol class="rr-checklist"><li data-match="position"><span class="rr-check-icon" aria-hidden="true">1</span><div><strong>Position</strong><span class="rr-match-detail">Move to the dashed target</span></div></li><li data-match="orientation"><span class="rr-check-icon" aria-hidden="true">2</span><div><strong>Orientation · 3 axes</strong><span class="rr-match-detail">Align the gripper</span></div></li></ol><button type="button" class="rr-align" data-action="align" disabled>Align to recording</button><p class="rr-source-note"></p></aside>
       </div>
-      <div class="rr-footer"><p>Recorded replay + a 2D matching exercise. Your edits do not control a real robot.</p><details><summary>Keyboard controls</summary><p id="${uid}-keys">Focus the trajectory. Arrow keys move the endpoint in Position mode or rotate it in Orientation mode; hold Shift for a larger change. Escape cancels a drag. Match both targets, then choose Resume action.</p></details></div>
+      <div class="rr-footer"><p>Recorded replay with a 3D gripper preview. Position follows the video; orientation uses a visual reference, not a recovered robot pose.</p><details><summary>Keyboard controls</summary><p id="${uid}-keys">Focus the trajectory. Arrow keys move the endpoint in Position mode or rotate about the selected X, Y or Z axis in Orientation mode; hold Shift for a larger change. Escape cancels a drag. Align to recording completes both edits; Resume action continues the video.</p></details></div>
       <p class="rr-sr-only" data-announcement role="status" aria-live="polite"></p>`;
     const $ = s => container.querySelector(s), $$ = s => [...container.querySelectorAll(s)];
     const video = $('.rr-video'), svg = $('.rr-canvas'), frame = $('.rr-pause-frame');
@@ -68,6 +72,9 @@
     const currentTask = () => tasks[taskIndex];
     const currentEdit = () => currentTask()?.edits[editIndex];
     const isEditing = () => phase === 'editing' || phase === 'matched';
+    const editOrientation = (edit, target=false) => Pose.normalize(edit?.[target?'targetOrientation':'baseOrientation'] || Pose.axisAngle('z',radians(edit?.[target?'targetAngle':'baseAngle'] || 0)));
+    const viewOffset = () => ({x:(1-zoom)*zoomFocus[0]*W+pan*W/100,y:(1-zoom)*zoomFocus[1]*H});
+    const fromViewport = p => {const o=viewOffset();return {x:(p.x-o.x)/zoom,y:(p.y-o.y)/zoom};};
     const announce = s => { $('[data-announcement]').textContent = s; };
     const clearWatcher = () => {
       win.clearTimeout(timer); timer = 0;
@@ -104,74 +111,88 @@
     function failure(message) {
       clearWatcher(); video.pause(); phase = 'error'; failedMessage = message; render(); announce(message);
     }
-    function screenScale() { return clamp(720 / Math.max(240, svg.getBoundingClientRect().width), .7, 2.6); }
-    function renderGlyph(x, y, degrees, scale, ghost) {
-      if (win.ARISEGlyphs?.gripperSVG) return win.ARISEGlyphs.gripperSVG({x,y,angle:radians(degrees),scale:.5*scale,opacity:ghost?.7:1,ghost});
-      return `<g transform="translate(${x} ${y}) rotate(${degrees}) scale(${scale})" class="rr-gripper ${ghost?'rr-gripper-target':''}"><path d="M-10 -34H10V-17L6 -3M-10 -34V-17L-6 -3M0 -46V-34"/></g>`;
+    function screenScale() { return clamp(720 / Math.max(160, svg.getBoundingClientRect().width*zoom), .35, 3.2); }
+    function renderGlyph(x, y, q, scale, ghost) {
+      return Pose.gripperSVG({x,y,orientation:q,scale:.55*scale,opacity:ghost?.55:1,ghost})+Pose.axesSVG({x,y,orientation:q,scale:.65*scale,length:31,labels:!ghost});
     }
     function svgPoint(p) { return {x:p[0]*W,y:p[1]*H}; }
     function path(points) { return points.map((p,i)=>`${i?'L':'M'}${p[0]*W} ${p[1]*H}`).join(' '); }
     function handle() {
       const p = svgPoint(points[currentEdit().selected]);
       const radius = 50 * screenScale();
-      return {x:p.x+radius*Math.cos(radians(angle)), y:p.y+radius*Math.sin(radians(angle)),radius};
+      const spin=axis==='x'?-Math.PI/4:axis==='y'?-3*Math.PI/4:0;
+      return {x:p.x+radius*Math.cos(spin),y:p.y+radius*Math.sin(spin),radius};
     }
     function renderSvg() {
       if (phase!=='editing' || !points.length) { svg.innerHTML = ''; return; }
       const edit = currentEdit(), selected = edit.selected, p = svgPoint(points[selected]), target = svgPoint(edit.targetWaypoints[selected]), scale = screenScale();
       let content = `<title>Selected endpoint and recorded target</title><desc>Clay is your correction; the dashed olive target is projected into this paused frame. The preceding executed waypoints stay fixed.</desc><path class="rr-target-path" d="${path(edit.targetWaypoints)}"/><path class="rr-base-path" d="${path(edit.baseWaypoints)}"/><path class="rr-edited-path" d="${path(points.slice(edit.anchor))}"/><path class="rr-prefix-path" d="${path(points.slice(0,edit.anchor+1))}"/>`;
       points.forEach((v,i)=>{const a=svgPoint(v);content+=`<circle class="rr-waypoint ${i<=edit.anchor?'rr-fixed':''}" cx="${a.x}" cy="${a.y}" r="${(i===selected?7:3.5)*scale}"/>`;});
-      content += `<circle class="rr-target-ring" cx="${target.x}" cy="${target.y}" r="${15*scale}"/>${renderGlyph(target.x,target.y,edit.targetAngle,scale,true)}${renderGlyph(p.x,p.y,angle,scale,false)}<circle class="rr-selected-ring" cx="${p.x}" cy="${p.y}" r="${12*scale}"/>`;
+      content += `<circle class="rr-target-ring" cx="${target.x}" cy="${target.y}" r="${15*scale}"/>${renderGlyph(target.x,target.y,editOrientation(edit,true),scale,true)}${renderGlyph(p.x,p.y,orientation,scale,false)}<circle class="rr-selected-ring" cx="${p.x}" cy="${p.y}" r="${12*scale}"/>`;
       if (operation==='orientation' && !matched.orientation) {
-        const h=handle();content+=`<circle class="rr-rotation-ring" cx="${p.x}" cy="${p.y}" r="${h.radius}"/><line class="rr-rotation-arm" x1="${p.x}" y1="${p.y}" x2="${h.x}" y2="${h.y}"/><circle data-rotation-handle class="rr-rotation-handle" cx="${h.x}" cy="${h.y}" r="${9*scale}"/>`;
+        const h=handle();content+=`<circle class="rr-rotation-ring" cx="${p.x}" cy="${p.y}" r="${h.radius}"/><line class="rr-rotation-arm" x1="${p.x}" y1="${p.y}" x2="${h.x}" y2="${h.y}"/><circle data-rotation-handle data-axis="${axis}" class="rr-rotation-handle" cx="${h.x}" cy="${h.y}" r="${9*scale}"/>`;
       }
-      if(hand&&phase==='editing'&&win.ARISEGlyphs?.handSVG)content+=`<g pointer-events="none">${win.ARISEGlyphs.handSVG({x:hand.x,y:hand.y,scale:.75*scale,pinching:!!drag,opacity:.94})}</g>`;
+      const offset=viewOffset();
+      content=`<g data-world-overlay transform="translate(${offset.x} ${offset.y}) scale(${zoom})">${content}</g>`;
+      if(hand&&phase==='editing'&&win.ARISEGlyphs?.handSVG)content+=`<g data-hand-overlay data-x="${hand.x}" data-y="${hand.y}" pointer-events="none">${win.ARISEGlyphs.handSVG({x:hand.x,y:hand.y,scale:.75*screenScale()*zoom,pinching:!!drag,opacity:.94})}</g>`;
       svg.style.cursor=win.ARISEGlyphs?.handSVG?'none':'grab';
       svg.innerHTML=content;
-      svg.setAttribute('aria-label',`${operation==='position'?'Move':'Rotate'} the automatically selected endpoint. ${matched[operation]?'This target is matched.':'Use arrow keys or drag to match the dashed target.'}`);
+      svg.setAttribute('aria-label',`${operation==='position'?'Move the endpoint':`Rotate the gripper about ${axis.toUpperCase()}`}. ${matched[operation]?'This target is matched.':'Use arrow keys or drag to match the ghost preview.'}`);
     }
     function updateView() {
-      const e=currentEdit();const center=(phase==='matched'?e?.recordedTargetWaypoints?.[e.selected]:null)||e?.targetWaypoints[e.selected]||[.5,.5];
-      $('.rr-world').style.transformOrigin=`${center[0]*100}% ${center[1]*100}%`;
-      $('.rr-world').style.transform=isEditing()?`translateX(${pan}%) scale(${zoom})`:'none';
-      $('.rr-view-controls').hidden=!isEditing();
-      $('[data-view="in"]').disabled=!isEditing()||zoom>=2.5;
-      $('[data-view="out"]').disabled=!isEditing()||zoom<=1;
-      $('[data-view="left"]').disabled=!isEditing()||pan<=-35;
-      $('[data-view="right"]').disabled=!isEditing()||pan>=35;
+      const offset=viewOffset(),canView=tasks.length>0&&!['loading','error'].includes(phase);
+      $('.rr-world').style.transformOrigin='0 0';
+      $('.rr-world').style.transform=`translate(${offset.x/W*100}%,${offset.y/H*100}%) scale(${zoom})`;
+      $('.rr-view-controls').hidden=!canView;
+      $('[data-view="in"]').disabled=!canView||zoom>=2.5;
+      $('[data-view="out"]').disabled=!canView||zoom<=1;
+      $('[data-view="left"]').disabled=!canView||pan<=-35;
+      $('[data-view="right"]').disabled=!canView||pan>=35;
       renderSvg();
+    }
+    function playbackLabel() {
+      const time=video.currentTime,segments=currentTask()?.playbackSegments||[];
+      const segment=segments.find(s=>time>=s.start&&time<s.end);
+      if(segment)return segment.state==='execute-edited'?'Execute edited trajectory':'Policy inference';
+      return editIndex===0?'Policy inference':'Robot execution';
+    }
+    function renderStatus() {
+      const prompts={loading:'Loading recorded tasks…',ready:'Ready to start',starting:'Loading video…',playing:playbackLabel(),paused:'Video paused',editing:'Pause & edit',matched:'Both targets matched',resuming:'Resume edited trajectory',complete:'Recorded task complete',error:failedMessage};
+      for(const selector of ['.rr-prompt','.rr-phase']){const element=$(selector);if(element.textContent!==prompts[phase])element.textContent=prompts[phase];}
+      const heading=isEditing()?'Match the recorded edit':'Policy status';if($('.rr-reference h4').textContent!==heading)$('.rr-reference h4').textContent=heading;
     }
     function render() {
       if (destroyed) return;
       container.dataset.phase=phase;container.dataset.operation=operation;
       const task=currentTask(),edit=currentEdit(),editing=isEditing();
       $$('.rr-task-tabs button').forEach((b,i)=>{b.setAttribute('aria-selected',String(i===taskIndex));b.tabIndex=i===taskIndex?0:-1;});
-      const prompts={loading:'Loading recorded tasks…',ready:'Start the recorded task',starting:'Loading video…',playing:'Watch the robot',paused:'Video paused',editing:'Edit trajectory',matched:'Both targets matched',resuming:'Resuming recorded execution…',complete:'Recorded task complete',error:failedMessage};
-      $('.rr-prompt').textContent=prompts[phase];
+      renderStatus();
       svg.toggleAttribute('hidden',phase!=='editing');frame.hidden=!editing;
-      $('.rr-reference').hidden=!editing;
       $$('.rr-operations button').forEach(b=>{b.setAttribute('aria-pressed',String(operation===b.dataset.operation));b.disabled=!editing||matched[b.dataset.operation];});
+      $('.rr-axis-controls').hidden=operation!=='orientation'||!editing;
+      $$('.rr-axis-controls button').forEach(b=>{b.setAttribute('aria-pressed',String(axis===b.dataset.axis));b.disabled=phase!=='editing'||matched.orientation;});
+      $('[data-action="align"]').disabled=phase!=='editing';
       const primary=$('[data-action="primary"]');
       primary.textContent=phase==='ready'||phase==='error'?'Start video':phase==='matched'?'Resume action':phase==='complete'?'Replay task':phase==='paused'?'Continue video':phase==='playing'?'Pause video':phase==='editing'?'Match both targets':'Loading…';
       primary.disabled=['loading','starting','editing','resuming'].includes(phase);
       $('[data-action="restart"]').disabled=!tasks.length;
       $('.rr-edit-number').textContent=task?`Edit ${Math.min(editIndex+1,task.edits.length)} of ${task.edits.length} · Endpoint selected`:'';
-      $$('.rr-checklist li').forEach(li=>{const key=li.dataset.match;li.classList.toggle('rr-done',matched[key]);li.querySelector('.rr-check-icon').textContent=matched[key]?'✓':key==='position'?'1':'2';let detail=key==='position'?'Move to the dashed target':'Align the gripper';if(edit&&points.length){if(key==='position'){const p=points[edit.selected],t=edit.targetWaypoints[edit.selected],directions=[];if(Math.abs(t[0]-p[0])>edit.tolerances.position*.6)directions.push(t[0]<p[0]?'left':'right');if(Math.abs(t[1]-p[1])>edit.tolerances.position*.6)directions.push(t[1]<p[1]?'up':'down');if(directions.length)detail='Move '+directions.join(' and ');}else detail=angleDiff(edit.targetAngle,angle)>=0?'Rotate clockwise':'Rotate counterclockwise';}li.querySelector('.rr-match-detail').textContent=matched[key]?'Matched':detail;});
-      const hints={position:'Drag anywhere in the frame to move the selected endpoint onto the dashed target.',orientation:'Drag the round handle to rotate the gripper toward the dashed target, or drag left and right.'};
+      $$('.rr-checklist li').forEach(li=>{const key=li.dataset.match;li.classList.toggle('rr-done',editing&&matched[key]);li.querySelector('.rr-check-icon').textContent=editing&&matched[key]?'✓':key==='position'?'1':'2';let detail=key==='position'?'Move toward the dashed target':'Match the 3D gripper preview';if(editing&&edit&&points.length&&key==='position'){const p=points[edit.selected],t=edit.targetWaypoints[edit.selected],directions=[];if(Math.abs(t[0]-p[0])>.0001)directions.push(t[0]<p[0]?'left':'right');if(Math.abs(t[1]-p[1])>.0001)directions.push(t[1]<p[1]?'up':'down');if(directions.length)detail='Move '+directions.join(' and ');}li.querySelector('.rr-match-detail').textContent=!editing?'Available at the next pause':matched[key]?'Matched':detail;});
+      const hints={position:'Drag anywhere in the frame toward the dashed target. Or choose Align to recording to continue watching.',orientation:`Choose X, Y or Z, then drag left or right to rotate about that axis. Current axis: ${axis.toUpperCase()}. Match the ghost gripper, or choose Align to recording.`};
       $('.rr-hint').textContent=phase==='editing'?hints[operation]:phase==='matched'?'Both edits match. Resume the recording to see the robot continue.':phase==='ready'?'The video pauses automatically when it is time to edit.':phase==='complete'?'Replay this task or choose another recorded example.':phase==='error'?failedMessage:'The next recorded intervention will pause automatically.';
-      $('.rr-source-note').textContent=phase==='matched'?'Recorded result after the intervention. Resume action continues the recorded robot execution.':'Dashed target: a 2D projection aligned to this paused frame. Matching the endpoint reveals the full recorded correction.';
+      $('.rr-source-note').textContent=phase==='matched'?'Both edits are aligned. Resume action continues the recorded robot execution.':phase==='editing'?'Position matches the recorded projection. The three-axis gripper is an illustrative orientation reference.':'The video pauses at each recorded intervention. You can try editing or align both targets in one click.';
       updateView();
     }
     function resetEditState() {
       const edit=currentEdit();
-      points=edit?clone(edit.baseWaypoints):[];angle=edit?.baseAngle||0;
-      matched={position:false,orientation:false};touched={position:false,orientation:false};operation='position';zoom=clamp(edit?.initialZoom||1,1,2.5);pan=0;hand=null;
+      points=edit?clone(edit.baseWaypoints):[];orientation=editOrientation(edit);
+      matched={position:false,orientation:false};touched={position:false,orientation:false};operation='position';axis='z';hand=null;
     }
     function chooseTask(index) {
-      cancelAsync();taskIndex=index;editIndex=0;resetEditState();phase='ready';failedMessage='';
+      cancelAsync();taskIndex=index;editIndex=0;resetEditState();zoom=1;pan=0;zoomFocus=[.5,.5];phase='ready';failedMessage='';
       video.removeAttribute('src');video.load();video.poster=currentTask().poster||currentEdit().pauseFrame;
       video.setAttribute('aria-label',`${currentTask().title}: recorded robot execution`);
-      frame.removeAttribute('src');$('.rr-target-image img').removeAttribute('src');render();
+      frame.removeAttribute('src');$('.rr-target-image img').src=currentTask().poster||currentEdit().pauseFrame;render();
     }
     async function pauseForEdit() {
       if (phase!=='playing') return;
@@ -202,7 +223,7 @@
       if(phase!=='playing'){video.pause();return;}
     }
     async function start() {
-      cancelAsync();editIndex=0;resetEditState();const run=epoch;phase='starting';render();
+      cancelAsync();editIndex=0;resetEditState();zoom=1;pan=0;zoomFocus=[.5,.5];const run=epoch;phase='starting';render();
       video.src=currentTask().video;video.preload='auto';const metadata=eventOnce('loadedmetadata');video.load();
       if(!await metadata){if(run===epoch)failure('The recording could not be loaded. Choose Start video to retry.');return;}
       if(run!==epoch||destroyed)return;
@@ -210,7 +231,7 @@
     }
     async function resume() {
       if(phase!=='matched'||!matched.position||!matched.orientation)return;
-      const resumeTime=currentEdit().resumeTime,run=epoch;phase='resuming';zoom=1;pan=0;render();
+      const resumeTime=currentEdit().resumeTime,run=epoch;phase='resuming';render();
       if(!await seekTo(resumeTime,run)){if(run===epoch)failure('The recording could not resume. Restart the task to try again.');return;}
       if(run!==epoch||destroyed)return;
       editIndex++;await play(run);
@@ -228,11 +249,29 @@
     }
     function checkMatch() {
       const edit=currentEdit();
-      if(touched.position&&!matched.position&&Math.hypot(points[edit.selected][0]-edit.targetWaypoints[edit.selected][0],points[edit.selected][1]-edit.targetWaypoints[edit.selected][1])<=edit.tolerances.position){const selected=points[edit.selected],target=edit.targetWaypoints[edit.selected];movePosition(points,target[0]-selected[0],target[1]-selected[1]);matched.position=true;announce('Position matched.');}
-      if(touched.orientation&&!matched.orientation&&Math.abs(angleDiff(angle,edit.targetAngle))<=edit.tolerances.angle){matched.orientation=true;angle=edit.targetAngle;announce('Orientation matched.');}
-      if(matched.position&&matched.orientation){points=clone(edit.targetWaypoints);frame.src=edit.targetFrame;phase='matched';announce('Both targets matched. Resume action is now available.');}
+      const selected=points[edit.selected],target=edit.targetWaypoints[edit.selected],base=edit.baseWaypoints[edit.selected];
+      const pixelsPerUnit=svg.getBoundingClientRect().width*zoom;
+      const distance=(a,b)=>Math.hypot(a[0]-b[0],(a[1]-b[1])*H/W)*pixelsPerUnit;
+      const initialDistance=distance(base,target),remainingDistance=distance(selected,target);
+      const positionTolerance=Math.max(14,edit.tolerances.position*pixelsPerUnit*1.8);
+      // A generous hit region still requires net progress toward the target.
+      const positionProgress=initialDistance-remainingDistance>=Math.min(initialDistance*.18,2);
+      if(touched.position&&!matched.position&&positionProgress&&remainingDistance<=positionTolerance){movePosition(points,target[0]-selected[0],target[1]-selected[1]);matched.position=true;announce('Position matched.');}
+      const targetOrientation=editOrientation(edit,true),initialAngle=Pose.angleBetween(editOrientation(edit),targetOrientation),remainingAngle=Pose.angleBetween(orientation,targetOrientation);
+      const orientationProgress=initialAngle-remainingAngle>=Math.min(initialAngle*.15,radians(.5));
+      if(touched.orientation&&!matched.orientation&&orientationProgress&&remainingAngle<=radians(Math.max(8,edit.tolerances.angle*1.7))){matched.orientation=true;orientation=targetOrientation;announce('Orientation matched.');}
+      if(matched.position&&matched.orientation)completeMatch();
       else if(matched[operation])operation=matched.position?'orientation':'position';
       render();
+    }
+    function completeMatch() {
+      const edit=currentEdit();points=clone(edit.targetWaypoints);orientation=editOrientation(edit,true);
+      matched={position:true,orientation:true};hand=null;frame.src=edit.targetFrame;phase='matched';
+      announce('Both targets matched. Resume action is now available.');
+    }
+    function alignToTarget() {
+      if(phase!=='editing')return;
+      cancelDrag();touched={position:true,orientation:true};completeMatch();render();
     }
     function movePosition(before,dx,dy) {
       const edit=currentEdit(),base=before;
@@ -241,21 +280,26 @@
       base.forEach((p,i)=>{const x=dx*weights[i],y=dy*weights[i];if(x>0)factor=Math.min(factor,(1-p[0])/x);if(x<0)factor=Math.min(factor,-p[0]/x);if(y>0)factor=Math.min(factor,(1-p[1])/y);if(y<0)factor=Math.min(factor,-p[1]/y);});
       points=base.map((p,i)=>[p[0]+dx*weights[i]*factor,p[1]+dy*weights[i]*factor]);
     }
-    function localPoint(event) {return new win.DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());}
+    function viewportPoint(event) {
+      // The fixed SVG is the viewport; invert the media zoom only once below.
+      // Its CTM also accounts for subpixel SVG letterboxing at the stage border.
+      return new win.DOMPoint(event.clientX,event.clientY).matrixTransform(svg.getScreenCTM().inverse());
+    }
+    function localPoint(event) {return fromViewport(viewportPoint(event));}
     function beginDrag(event) {
       if(event.button!==0||phase!=='editing'||matched[operation]||drag)return;
-      const p=localPoint(event),center=svgPoint(points[currentEdit().selected]),h=handle();
-      drag={id:event.pointerId,start:p,before:clone(points),angle,operation,polar:operation==='orientation'&&Math.hypot(p.x-h.x,p.y-h.y)<25*screenScale(),startPolar:Math.atan2(p.y-center.y,p.x-center.x),center,changed:false};
-      hand=p;renderSvg();svg.setPointerCapture(event.pointerId);svg.focus({preventScroll:true});event.preventDefault();
+      const p=localPoint(event);
+      drag={id:event.pointerId,start:p,startClientX:event.clientX,startClientY:event.clientY,before:clone(points),orientation:[...orientation],operation,axis,changed:false};
+      hand=viewportPoint(event);renderSvg();svg.setPointerCapture(event.pointerId);svg.focus({preventScroll:true});event.preventDefault();
     }
     function moveDrag(event) {
       if(phase!=='editing')return;
-      const p=localPoint(event);hand=p;
+      const p=localPoint(event);hand=viewportPoint(event);
       if(!drag){renderSvg();return;}
       if(event.pointerId!==drag.id)return;
       if(drag.operation==='position')movePosition(drag.before,(p.x-drag.start.x)/W,(p.y-drag.start.y)/H);
-      else angle=drag.angle+(drag.polar?angleDiff((Math.atan2(p.y-drag.center.y,p.x-drag.center.x)-drag.startPolar)*180/Math.PI,0):(p.x-drag.start.x)*.5);
-      if(drag.operation==='position'){if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>.5)drag.changed=true;}else if(Math.abs(angleDiff(angle,drag.angle))>.1)drag.changed=true;
+      else orientation=Pose.multiply(Pose.axisAngle(drag.axis,radians((event.clientX-drag.startClientX)*.5)),drag.orientation);
+      if(drag.operation==='position'){if(Math.hypot(event.clientX-drag.startClientX,event.clientY-drag.startClientY)>.5)drag.changed=true;}else if(Pose.angleBetween(orientation,drag.orientation)>radians(.1))drag.changed=true;
       renderSvg();event.preventDefault();
     }
     function finishDrag(event) {
@@ -266,7 +310,7 @@
       checkMatch();
     }
     function cancelDrag() {
-      if(!drag)return;const d=drag;drag=null;points=d.before;angle=d.angle;
+      if(!drag)return;const d=drag;drag=null;points=d.before;orientation=d.orientation;
       if(svg.hasPointerCapture(d.id))svg.releasePointerCapture(d.id);renderSvg();
     }
     function keyboard(event) {
@@ -276,16 +320,18 @@
       const sign=['ArrowLeft','ArrowUp'].includes(event.key)?-1:1;
       if(operation==='position'){
         const step=(event.shiftKey?.02:.004)/zoom;movePosition(points,event.key==='ArrowLeft'?-step:event.key==='ArrowRight'?step:0,event.key==='ArrowUp'?-step:event.key==='ArrowDown'?step:0);
-      }else angle+=sign*(event.shiftKey?10:2);
+      }else orientation=Pose.multiply(Pose.axisAngle(axis,radians(sign*(event.shiftKey?10:2))),orientation);
       touched[operation]=true;checkMatch();
     }
     $$('.rr-operations button').forEach(b=>listen(b,'click',()=>{cancelDrag();operation=b.dataset.operation;render();svg.focus({preventScroll:true});}));
-    $$('[data-view]').forEach(b=>listen(b,'click',()=>{cancelDrag();const action=b.dataset.view;if(action==='in')zoom=clamp(zoom+.25,1,2.5);if(action==='out')zoom=clamp(zoom-.25,1,2.5);if(action==='left')pan=clamp(pan-5,-35,35);if(action==='right')pan=clamp(pan+5,-35,35);updateView();}));
+    $$('.rr-axis-controls button').forEach(b=>listen(b,'click',()=>{cancelDrag();axis=b.dataset.axis;render();svg.focus({preventScroll:true});}));
+    $$('[data-view]').forEach(b=>listen(b,'click',()=>{cancelDrag();const action=b.dataset.view;if(action==='in'){if(zoom===1&&currentEdit())zoomFocus=[...points[currentEdit().selected]];zoom=clamp(zoom+.25,1,2.5);}if(action==='out')zoom=clamp(zoom-.25,1,2.5);if(action==='left')pan=clamp(pan-5,-35,35);if(action==='right')pan=clamp(pan+5,-35,35);updateView();}));
+    listen($('[data-action="align"]'),'click',alignToTarget);
     listen($('[data-action="primary"]'),'click',primary);
     listen($('[data-action="restart"]'),'click',()=>chooseTask(taskIndex));
     listen(svg,'pointerdown',beginDrag);listen(svg,'pointermove',moveDrag);listen(svg,'pointerup',finishDrag);listen(svg,'pointercancel',()=>{hand=null;cancelDrag();});listen(svg,'pointerleave',()=>{if(!drag){hand=null;renderSvg();}});listen(svg,'lostpointercapture',()=>{if(drag)cancelDrag();});listen(container,'keydown',keyboard);
-    listen(video,'timeupdate',()=>{if(phase==='playing'&&currentEdit()&&video.currentTime>=currentEdit().pauseTime)pauseForEdit();});
-    listen(video,'seeking',()=>{if(allowedSeek!==null)return;if(isEditing()){video.pause();allowedSeek=currentEdit().pauseTime;video.currentTime=allowedSeek;}else if(phase==='playing'&&currentEdit()&&video.currentTime>currentEdit().pauseTime)pauseForEdit();});
+    listen(video,'timeupdate',()=>{if(phase==='playing'&&currentEdit()&&video.currentTime>=currentEdit().pauseTime)pauseForEdit();else if(phase==='playing')renderStatus();});
+    listen(video,'seeking',()=>{if(isEditing()){video.pause();const pauseTime=currentEdit().pauseTime;if(Math.abs(video.currentTime-pauseTime)>.002){allowedSeek=pauseTime;video.currentTime=pauseTime;}return;}if(allowedSeek!==null)return;if(phase==='playing'&&currentEdit()&&video.currentTime>currentEdit().pauseTime)pauseForEdit();});
     listen(video,'seeked',()=>{if(isEditing()&&allowedSeek!==null&&Math.abs(video.currentTime-currentEdit().pauseTime)<.02)allowedSeek=null;});
     listen(video,'play',()=>{if(isEditing()||phase==='ready'||phase==='complete'||phase==='paused')video.pause();});
     listen(video,'ended',()=>{if(phase!=='playing')return;if(currentEdit())pauseForEdit();else{clearWatcher();phase='complete';render();announce('Recorded task complete.');}});
@@ -304,7 +350,7 @@
         chooseTask(0);return true;
       }catch(error){if(!destroyed&&error.name!=='AbortError'){phase='error';failedMessage='Recorded tasks could not be loaded. Reload the page to try again.';render();$('[data-action="primary"]').disabled=true;}return false;}
     })();
-    const api={ready,pausePlayback,restart:()=>{if(tasks.length)chooseTask(taskIndex);},getState:()=>clone({phase,task:currentTask()?.id,editIndex,operation,points,angle,matched,touched,zoom,pan,videoTime:video.currentTime}),destroy(){if(destroyed)return;cancelAsync();destroyed=true;abort.abort();resizeObserver?.disconnect();visibilityObserver?.disconnect();video.removeAttribute('src');video.load();container.replaceChildren();container.classList.remove('real-robot-demo');delete container.dataset.phase;delete container.dataset.operation;instances.delete(container);}};
+    const api={ready,pausePlayback,restart:()=>{if(tasks.length)chooseTask(taskIndex);},getState:()=>clone({phase,task:currentTask()?.id,editIndex,operation,points,orientation,axis,matched,touched,zoom,pan,zoomFocus,viewOffset:viewOffset(),videoTime:video.currentTime}),destroy(){if(destroyed)return;cancelAsync();destroyed=true;abort.abort();resizeObserver?.disconnect();visibilityObserver?.disconnect();video.removeAttribute('src');video.load();container.replaceChildren();container.classList.remove('real-robot-demo');delete container.dataset.phase;delete container.dataset.operation;instances.delete(container);}};
     instances.set(container,api);return api;
   }
   mountRealRobotDemo.validateScenes=validateScenes;

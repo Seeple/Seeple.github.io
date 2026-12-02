@@ -1,11 +1,14 @@
-/* ARISE's source-audited selection and anchored editing, illustrated in 2D.
+/* ARISE's source-audited selection and anchored editing on an illustrative path.
  * Source: VRController.cs + MagnifiedTrajectoryMap.cs (ARISE_AR_APP), and
  * SuperInference/utils/trajectory_interpolator.py. No robot/network interface.
- * The orientation control illustrates rotation about the plane's normal, not
- * the full SO(3) interface. Playback timing is illustrative, not a measurement.
+ * Position uses the image plane; orientation is a full 3-axis quaternion pose.
+ * Playback timing and gripper geometry are illustrative, not measurements.
  */
 (function (global) {
   'use strict';
+
+  const R = global.ARISE3D || (typeof module !== 'undefined' && module.exports ? require('./orientation-3d.js') : null);
+  if (!R) throw new Error('Load orientation-3d.js before trajectory-demo.js.');
 
   const COUNT = 16;
   const DEFAULT_MAP_SCALE = 3;
@@ -16,20 +19,15 @@
     map: { label: 'Magnified map', hint: 'Drag a waypoint to edit; drag empty space to move the map.' }
   };
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-  const copy = poses => poses.map(p => ({ ...p }));
-  const changed = (a, b) => a.some((p, i) => ['x', 'y', 'angle'].some(k => Math.abs(p[k] - b[i][k]) > 1e-7));
+  const orientation = p => p.orientation || R.axisAngle('z', p.angle || 0);
+  const copy = poses => poses.map(p => ({ ...p, orientation: [...orientation(p)] }));
+  const changed = (a, b) => a.some((p, i) => Math.hypot(p.x-b[i].x,p.y-b[i].y)>1e-7 || R.angleBetween(orientation(p),orientation(b[i]))>1e-7);
   const wrapAngle = a => Math.atan2(Math.sin(a), Math.cos(a));
 
-  // Shared, self-contained SVG glyphs. Angles are radians; (x,y) is the pose
-  // between the gripper fingers, or the hand's pinch contact point.
-  function gripperSVG({x=0,y=0,angle=0,scale=1,opacity=1,ghost=false}={}) {
-    return `<g class="arise-gripper" transform="translate(${x} ${y}) rotate(${angle*180/Math.PI}) scale(${scale})" opacity="${opacity}" fill="none" stroke="#434640" stroke-width="1.4" stroke-linejoin="round" pointer-events="none">
-      <path d="M-14-93V-101H14V-93" fill="#b4b5aa"/><ellipse cx="0" cy="-101" rx="14" ry="4" fill="#d1d2c7"/><ellipse cx="0" cy="-101" rx="6" ry="2" fill="#5b5e55"/>
-      <path d="M-22-91L-16-96H17L23-89V-57L15-46H-15L-22-57Z" fill="${ghost?'#c9cbbf':'#696e62'}"/><path d="M4-92H17L23-89V-57L15-46H4Z" fill="#4d5348"/><path d="M-17-86H-5V-61H-17Z" fill="#91968a"/><path d="M-12-81H-9M-12-76H-9M-12-71H-9M10-85V-60" stroke="#b4b9ad"/>
-      <path d="M-17-55L-33-31L-28-13L-22-16L-25-31L-10-52M17-55L33-31L28-13L22-16L25-31L10-52" fill="#a6aa9e"/><path d="M-8-50L-21-28L-17-14L-12-16L-14-28L-2-48M8-50L21-28L17-14L12-16L14-28L2-48" fill="#7f8578"/>
-      <path d="M-30-21L-13-19V7H-23L-30-15ZM30-21L13-19V7H23L30-15Z" fill="${ghost?'#adb29b':'#B45B45'}"/><path d="M-17-18V6M17-18V6" stroke="#713b2e" stroke-width="3"/><path d="M-26-12H-18M-25-5H-18M-23 2H-18M26-12H18M25-5H18M23 2H18" stroke="#dfac98"/>
-      <g fill="#d0d3c7">${[[-17,-54],[17,-54],[-8,-50],[8,-50],[-30,-30],[30,-30],[-25,-16],[25,-16],[-17,-15],[17,-15]].map(([cx,cy])=>`<circle cx="${cx}" cy="${cy}" r="3"/>`).join('')}</g><path d="M-19-59H19" stroke="#d7dacd"/>
-    </g>`;
+  // (x,y) is the grip point or hand pinch contact. All gripper vertices rotate
+  // in 3D before projection; angle is only the legacy rotary-handle coordinate.
+  function gripperSVG(p={}) {
+    return R.gripperSVG({...p,orientation:orientation(p)});
   }
 
   function handSVG({x=0,y=0,scale=1,pinching=false,opacity=1}={}) {
@@ -66,7 +64,12 @@
     const w = weights(poses.length, anchor, selected);
     const dx = delta.x || 0, dy = delta.y || 0, da = delta.angle || 0;
     if (![dx, dy, da].every(Number.isFinite)) throw new TypeError('Offsets must be finite.');
-    return poses.map((p, i) => ({ x: p.x + w[i] * dx, y: p.y + w[i] * dy, angle: p.angle + w[i] * da }));
+    const rotation = delta.rotation ? R.normalize(delta.rotation) : R.axisAngle(delta.axis || 'z', da);
+    return poses.map((p, i) => {
+      if (!w[i]) return {...p,orientation:[...orientation(p)]};
+      return {...p,x:p.x+w[i]*dx,y:p.y+w[i]*dy,angle:p.angle+w[i]*da,
+        orientation:R.multiply(R.slerp(R.identity(),rotation,w[i]),orientation(p))};
+    });
   }
 
   function limitOffset(poses, anchor, selected, dx, dy) {
@@ -86,7 +89,8 @@
   function originalPlan() {
     return Array.from({ length: COUNT }, (_, i) => {
       const t = i / (COUNT - 1);
-      return { x: 80 + 800 * t, y: 260 - 72 * Math.sin(t * Math.PI) + 24 * Math.sin(t * Math.PI * 2), angle: -.8 + .35 * Math.cos(t * Math.PI) };
+      const angle=-.8+.35*Math.cos(t*Math.PI);
+      return { x: 80 + 800 * t, y: 260 - 72 * Math.sin(t * Math.PI) + 24 * Math.sin(t * Math.PI * 2), angle,orientation:R.axisAngle('z',angle) };
     });
   }
 
@@ -112,7 +116,7 @@
     const base = originalPlan();
     let poses = copy(base), anchor = 3, selected = 8, cursor = 3;
     let mode = modes[options.initialMode] ? options.initialMode : 'direct';
-    let operation = 'position', phase = 'paused', hover = -1, drag = null;
+    let operation = 'position', rotationAxis = 'z', phase = 'paused', hover = -1, drag = null;
     let history = [], frameRequest = 0, lastTime = 0, destroyed = false;
     let mapCenter = { ...poses[selected] };
     let mapScale = DEFAULT_MAP_SCALE, futureGrippers = true, hand = null;
@@ -137,6 +141,7 @@
           </div>
         </div>
       </div>
+      <div class="td-axis-controls" hidden><span>Rotate around</span><div class="td-rotation-axes" role="group" aria-label="3D rotation axis"><button type="button" data-axis="x" aria-pressed="false">X</button><button type="button" data-axis="y" aria-pressed="false">Y</button><button type="button" data-axis="z" aria-pressed="true">Z</button></div><span class="td-axis-hint">Drag the handle or use arrow keys</span></div>
       <div class="td-display-options"><label><input type="checkbox" data-future-grippers checked> Future grippers</label><span>Every fourth waypoint · half-size preview</span></div>
       <div class="td-stage">
         <div class="td-stage-bar">
@@ -164,7 +169,7 @@
         <div class="td-workflow" aria-label="Intervention stages"><span data-step="preview">Preview</span><span aria-hidden="true">→</span><span data-step="paused">Pause &amp; edit</span><span aria-hidden="true">→</span><span data-step="executing">Resume</span></div>
         <div class="td-play-actions"><button type="button" class="td-play-start" data-action="play-start">Play from start</button><button type="button" class="td-primary" data-action="primary">Confirm &amp; resume <span aria-hidden="true">→</span></button></div>
       </div>
-      <div class="td-footnotes"><span>2D illustration · no robot connection</span><details><summary>Keyboard controls</summary><p id="${uid}-keys">Choose a waypoint with the menu or [ / ]. Focus the drawing and use arrow keys to move it, or turn it in Orientation mode. Hold Shift for a larger change. In the map, Alt + arrow keys pan the view; Home recenters it. Space pauses or resumes. Escape cancels a drag. Ctrl/⌘ + Z undoes an edit.</p></details></div>
+      <div class="td-footnotes"><span>Illustrative path · 3D orientation · no robot connection</span><details><summary>Keyboard controls</summary><p id="${uid}-keys">Choose a waypoint with the menu or [ / ]. Focus the drawing and use arrow keys to move it, or rotate around the selected X, Y or Z axis in Orientation mode. Hold Shift for a larger change. In the map, Alt + arrow keys pan the view; Home recenters it. Space pauses or resumes. Escape cancels a drag. Ctrl/⌘ + Z undoes an edit.</p></details></div>
       <p class="td-sr-only" role="status" aria-live="polite" aria-atomic="true" data-announcement></p>`;
 
     const $ = selector => container.querySelector(selector);
@@ -208,7 +213,21 @@
 
     function axes(p, selectedPoint = false, scale = 1) {
       const length = selectedPoint ? 32 : 19;
-      return `<g class="td-pose-axes" transform="translate(${p.x} ${p.y}) rotate(${p.angle * 180 / Math.PI}) scale(${scale})"><path d="M0 0H${length}" class="td-axis-x"/><path d="M0 0V-${length}" class="td-axis-y"/><circle cx="0" cy="0" r="2.6" class="td-axis-z"/></g>`;
+      const q=orientation(p),extent={left:0,right:0,top:0,bottom:0};
+      // Shrink only the triad near a viewport edge. Its origin stays attached to
+      // the waypoint, so world coordinates and pointer mappings never change.
+      for(let i=0;i<3;i++){
+        const vector=[0,0,0];vector[i]=length;
+        const tip=R.project(R.rotateVector(q,vector)),n=Math.hypot(...tip);
+        const extra=selectedPoint&&n?9/n:0,pad=selectedPoint?7:4;
+        const x=tip[0]*(1+extra),y=tip[1]*(1+extra);
+        extent.left=Math.max(extent.left,-x+pad);extent.right=Math.max(extent.right,x+pad);
+        extent.top=Math.max(extent.top,-y+pad);extent.bottom=Math.max(extent.bottom,y+pad);
+      }
+      const safeScale=Math.max(.1,Math.min(scale,
+        (p.x-6)/extent.left,(960-p.x-6)/extent.right,
+        (p.y-6)/extent.top,(420-p.y-6)/extent.bottom));
+      return R.axesSVG({...p,orientation:q,length,scale:safeScale,labels:selectedPoint});
     }
 
     function gripper(p, ghost = false, scale = 1) {
@@ -255,22 +274,22 @@
         if (i > anchor && (operation === 'orientation' || i % 4 === 0) && i !== selected) content += axes(p, false, scale);
         content += `<circle data-waypoint="${i}" cx="${p.x}" cy="${p.y}" r="${(i <= anchor ? 5.5 : 7) * scale}" class="td-node ${i <= anchor ? 'td-node-fixed' : 'td-node-future'}${hover === i ? ' td-node-hover' : ''}"/>`;
       });
-      content += `<circle cx="${a.x}" cy="${a.y}" r="${12 * scale}" class="td-anchor-ring"/>`;
-      if (kind === 'main') content += `<text x="${clamp(a.x, 80 * scale, 960 - 80 * scale)}" y="${Math.min(400, a.y + 44 * scale)}" text-anchor="middle" class="td-svg-label">Fixed anchor</text>`;
       if (editable()) {
-        if (operation === 'orientation' && Math.abs(poses[selected].angle - base[selected].angle) > .01) content += gripper({ ...active, angle: base[selected].angle }, true, scale);
-        content += axes(active, true, scale) + gripper(active, false, scale);
+        content += `<circle cx="${a.x}" cy="${a.y}" r="${12 * scale}" class="td-anchor-ring"/>`;
+        if (kind === 'main') content += `<text x="${clamp(a.x, 80 * scale, 960 - 80 * scale)}" y="${Math.min(400, a.y + 44 * scale)}" text-anchor="middle" class="td-svg-label td-anchor-label">Fixed anchor</text>`;
+        if (operation === 'orientation' && R.angleBetween(orientation(poses[selected]),orientation(base[selected])) > .01) content += gripper({ ...active, orientation:base[selected].orientation }, true, scale);
+        content += gripper(active, false, scale) + axes(active, true, scale);
         content += `<circle cx="${active.x}" cy="${active.y}" r="${17 * scale}" class="td-selection-halo"/><circle data-waypoint="${selected}" cx="${active.x}" cy="${active.y}" r="${8 * scale}" class="td-selected-node"/>`;
         if (operation === 'orientation') {
           const handle = rotationHandle(active, svg);
-          content += `<circle cx="${active.x}" cy="${active.y}" r="${handle.radius}" class="td-rotation-guide"/><path d="M${active.x} ${active.y}L${handle.x} ${handle.y}" class="td-rotation-arm"/><circle data-rotation-handle="true" cx="${handle.x}" cy="${handle.y}" r="${11 * scale}" class="td-rotation-handle"/><text x="${clamp(active.x, 90 * scale, 960 - 90 * scale)}" y="${Math.min(400, active.y + 94 * scale)}" text-anchor="middle" class="td-svg-label">Drag to rotate</text>`;
+          content += `<circle cx="${active.x}" cy="${active.y}" r="${handle.radius}" class="td-rotation-guide"/><path d="M${active.x} ${active.y}L${handle.x} ${handle.y}" class="td-rotation-arm"/><circle data-rotation-handle="true" cx="${handle.x}" cy="${handle.y}" r="${11 * scale}" class="td-rotation-handle" style="fill:${R.axisColors[rotationAxis]}"/><text x="${clamp(active.x, 90 * scale, 960 - 90 * scale)}" y="${Math.min(400, active.y + 94 * scale)}" text-anchor="middle" class="td-svg-label">Rotate around ${rotationAxis.toUpperCase()}</text>`;
         } else if (kind === 'main' && mode !== 'map') {
           content += `<text x="${clamp(active.x, 130 * scale, 960 - 130 * scale)}" y="${Math.max(30 * scale, active.y - 100 * scale)}" text-anchor="middle" class="td-svg-selected-label">${mode === 'endpoint' ? 'Endpoint selected' : 'Drag this waypoint'}</text>`;
         }
       }
       if (!editable()) {
         const left = Math.min(COUNT - 2, Math.floor(cursor)), t = cursor - left;
-        const moving = { x: current[left].x + t * (current[left + 1].x - current[left].x), y: current[left].y + t * (current[left + 1].y - current[left].y), angle: current[left].angle + t * (current[left + 1].angle - current[left].angle) };
+        const moving = { x: current[left].x + t * (current[left + 1].x - current[left].x), y: current[left].y + t * (current[left + 1].y - current[left].y), orientation:R.slerp(orientation(current[left]),orientation(current[left+1]),t) };
         content += `<circle cx="${moving.x}" cy="${moving.y}" r="${20 * scale}" class="td-playhead-halo"/>${gripper(moving, false, scale)}<circle cx="${moving.x}" cy="${moving.y}" r="${7 * scale}" class="td-playhead"/>`;
       }
       svg.innerHTML = content;
@@ -286,6 +305,8 @@
       container.dataset.operation = operation;
       $$('.td-modes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === mode)));
       $$('.td-operations button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.operation === operation)));
+      $('.td-axis-controls').hidden=operation!=='orientation';
+      $$('.td-rotation-axes button').forEach(b=>{b.setAttribute('aria-pressed',String(b.dataset.axis===rotationAxis));b.disabled=!editable()||!!drag;});
       $('.td-map-view').hidden = mode !== 'map';
       $('.td-views').classList.toggle('td-has-map', mode === 'map');
       $('[data-map-label]').textContent = `Point ${selected + 1}`;
@@ -305,6 +326,7 @@
       $$('[data-step]').forEach(el => el.classList.toggle('td-current-step', el.dataset.step === activeStep));
       let hint = modes[mode].hint;
       if (operation === 'orientation') hint = mode === 'endpoint' ? 'Drag left or right anywhere to turn the endpoint.' : mode === 'map' ? 'Drag a rotation handle to turn a pose; drag empty space to pan.' : 'Select a waypoint, then drag its rotation handle.';
+      if (operation === 'orientation') hint += ` Rotating around ${rotationAxis.toUpperCase()}.`;
       if (!editable()) hint = phase === 'complete' ? 'The corrected suffix has finished. Replay or reset to explore another edit.' : 'Pause to keep the current anchor fixed and edit future waypoints.';
       $('[id="' + uid + '-hint"]').textContent = hint;
       renderSvg(mainSvg, 'main');
@@ -453,7 +475,7 @@
       } else {
         const angle = drag.freeRotation ? (pointer.x - drag.start.x) / 140 : wrapAngle(Math.atan2(pointer.y - drag.center.y, pointer.x - drag.center.x) - drag.startAngle);
         // Proxy orientation maps directly; unlike translation it is not scaled.
-        delta = { x: 0, y: 0, angle };
+        delta = { x: 0, y: 0, angle, axis:rotationAxis };
       }
       poses = applyOffset(drag.before, anchor, selected, delta);
       renderSvg(mainSvg, 'main');
@@ -498,7 +520,7 @@
         const scale = mode === 'map' ? mapScale : 1;
         delta = limitOffset(poses, anchor, selected, (event.key === 'ArrowRight' ? amount : event.key === 'ArrowLeft' ? -amount : 0) / scale,
           (event.key === 'ArrowDown' ? amount : event.key === 'ArrowUp' ? -amount : 0) / scale);
-      } else delta = { x: 0, y: 0, angle: (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) * (event.shiftKey ? 10 : 2) * Math.PI / 180 };
+      } else delta = { x: 0, y: 0, axis:rotationAxis, angle: (event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1) * (event.shiftKey ? 10 : 2) * Math.PI / 180 };
       const before = copy(poses);
       poses = applyOffset(before, anchor, selected, delta);
       if (changed(before, poses)) remember(before);
@@ -514,7 +536,11 @@
     }));
     $$('.td-operations button').forEach(button => listen(button, 'click', () => {
       cancelDrag(); operation = button.dataset.operation; render();
-      announce(operation === 'orientation' ? 'Orientation editing. Rotate the selected pose in the plane.' : 'Position editing. Drag the selected waypoint.');
+      announce(operation === 'orientation' ? `Orientation editing. Choose X, Y or Z to rotate in 3D. Current axis ${rotationAxis.toUpperCase()}.` : 'Position editing. Drag the selected waypoint.');
+    }));
+    $$('.td-rotation-axes button').forEach(button=>listen(button,'click',()=>{
+      if(!editable()||drag)return;
+      rotationAxis=button.dataset.axis;render();announce(`Rotate around ${rotationAxis.toUpperCase()}. Drag the handle or use arrow keys.`);
     }));
     listen(select, 'change', () => setSelected(Number(select.value)));
     listen($('[data-action="undo"]'), 'click', undo);
@@ -555,7 +581,7 @@
 
     const api = {
       reset,
-      getState: () => ({ mode, operation, phase, anchor, selected, cursor, original: copy(base), poses: copy(poses), magnification: mapScale, mapCenter: { ...mapCenter }, historyLength: history.length, futureGrippers, futureGripperIndices:futureGripperIndices(COUNT,anchor), dragType:drag?.type||null }),
+      getState: () => ({ mode, operation, rotationAxis, phase, anchor, selected, cursor, original: copy(base), poses: copy(poses), magnification: mapScale, mapCenter: { ...mapCenter }, historyLength: history.length, futureGrippers, futureGripperIndices:futureGripperIndices(COUNT,anchor), dragType:drag?.type||null }),
       destroy() {
         if (destroyed) return;
         cancelDrag(); stopAnimation(); destroyed = true; abort.abort(); resizeObserver.disconnect();

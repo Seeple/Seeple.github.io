@@ -12,6 +12,16 @@
 .trajectory-demo .td-modes button[aria-pressed=true],.trajectory-demo .td-operations button[aria-pressed=true]{background:#f4e7df;border-color:#c99782;color:var(--td-clay-dark)}
 .trajectory-demo .td-mode-number{font-size:11px;letter-spacing:.03em;color:#77776C;margin-right:8px;font-variant-numeric:tabular-nums}
 .trajectory-demo .td-edit-choice{flex-shrink:0}
+.trajectory-demo .td-axis-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:0 0 15px;font-size:13px;color:var(--td-muted)}
+.trajectory-demo .td-axis-controls[hidden]{display:none}
+.trajectory-demo .td-rotation-axes{display:flex;gap:5px}
+.trajectory-demo .td-rotation-axes button{min-width:44px;min-height:44px;border:1px solid var(--td-line);border-radius:6px;background:#fff;font-size:14px;font-weight:700}
+.trajectory-demo .td-rotation-axes button[data-axis=x]{--td-axis-color:#b24f43}
+.trajectory-demo .td-rotation-axes button[data-axis=y]{--td-axis-color:#48836b}
+.trajectory-demo .td-rotation-axes button[data-axis=z]{--td-axis-color:#4e73ad}
+.trajectory-demo .td-rotation-axes button{color:var(--td-axis-color)}
+.trajectory-demo .td-rotation-axes button[aria-pressed=true]{background:var(--td-axis-color);border-color:var(--td-axis-color);color:#fff}
+.trajectory-demo .td-rotation-axes button:not(:disabled):hover{border-color:var(--td-axis-color)}
 .trajectory-demo .td-stage{border:1px solid var(--td-line);border-radius:12px;overflow:hidden;background:var(--td-paper)}
 .trajectory-demo .td-stage-bar{min-height:52px;padding:12px 22px;display:flex;align-items:center;justify-content:space-between;gap:20px;border-bottom:1px solid var(--td-line);background:#fff;font-size:14px}
 .trajectory-demo .td-state{display:flex;align-items:center;gap:9px;font-weight:600;white-space:nowrap}
