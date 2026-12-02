@@ -48,6 +48,8 @@
     let epoch = 0, timer = 0, frameCallback = 0, allowedSeek = null, destroyed = false;
     let waiting = new Set(), failedMessage = '';
     let zoomFocus = [.5,.5];
+    let frameRequest=0,frameSource='',frameReady=false;
+    const decodedFrames=new Map();
     container.classList.add('real-robot-demo');
     container.innerHTML = `
       <div class="rr-task-tabs" role="tablist" aria-label="Recorded robot task"></div>
@@ -76,13 +78,43 @@
     const viewOffset = () => ({x:(1-zoom)*zoomFocus[0]*W+pan*W/100,y:(1-zoom)*zoomFocus[1]*H});
     const fromViewport = p => {const o=viewOffset();return {x:(p.x-o.x)/zoom,y:(p.y-o.y)/zoom};};
     const announce = s => { $('[data-announcement]').textContent = s; };
+    function clearFrame() {
+      frameRequest++;frameSource='';frameReady=false;frame.hidden=true;frame.removeAttribute('src');
+    }
+    function decodeFrame(source) {
+      if(decodedFrames.has(source))return decodedFrames.get(source);
+      const image=new win.Image();image.decoding='async';image.src=source;
+      const decoded=image.decode().then(()=>image.naturalWidth>0?image:null).catch(()=>null);
+      decodedFrames.set(source,decoded);
+      decoded.then(result=>{if(!result&&decodedFrames.get(source)===decoded)decodedFrames.delete(source);});
+      return decoded;
+    }
+    function preloadTaskFrames() {
+      currentTask().edits.forEach(edit=>{decodeFrame(edit.pauseFrame);decodeFrame(edit.targetFrame);});
+    }
+    function showFrame(source) {
+      const request=++frameRequest,run=epoch;
+      frameSource=source;frameReady=false;frame.hidden=true;frame.removeAttribute('src');
+      const isCurrent=()=>!destroyed&&request===frameRequest&&run===epoch&&frameSource===source;
+      // A decoded offscreen image warms the resource; decode the actual DOM
+      // image too before covering the paused video. Every async step is scoped.
+      decodeFrame(source).then(async image=>{
+        if(!image||!isCurrent())return;
+        frame.src=source;
+        try{await frame.decode();}catch{return;}
+        if(!isCurrent()||!frame.naturalWidth)return;
+        frameReady=true;
+        frame.alt=source===currentEdit()?.targetFrame?'Recorded corrected trajectory':'Recorded frame at the start of human editing';
+        render();
+      });
+    }
     const clearWatcher = () => {
       win.clearTimeout(timer); timer = 0;
       if (frameCallback && video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(frameCallback);
       frameCallback = 0;
     };
     function cancelAsync() {
-      epoch++; clearWatcher();
+      epoch++; clearWatcher();clearFrame();
       waiting.forEach(cancel => cancel()); waiting.clear();
       allowedSeek = null;
       video.pause();
@@ -124,12 +156,12 @@
       return {x:p.x+radius*Math.cos(spin),y:p.y+radius*Math.sin(spin),radius};
     }
     function renderSvg() {
-      if (phase!=='editing' || !points.length) { svg.innerHTML = ''; return; }
+      if (!(phase==='editing'||phase==='matched'&&!frameReady) || !points.length) { svg.innerHTML = ''; return; }
       const edit = currentEdit(), selected = edit.selected, p = svgPoint(points[selected]), target = svgPoint(edit.targetWaypoints[selected]), scale = screenScale();
       let content = `<title>Selected endpoint and recorded target</title><desc>Clay is your correction; the dashed olive target is projected into this paused frame. The preceding executed waypoints stay fixed.</desc><path class="rr-target-path" d="${path(edit.targetWaypoints)}"/><path class="rr-base-path" d="${path(edit.baseWaypoints)}"/><path class="rr-edited-path" d="${path(points.slice(edit.anchor))}"/><path class="rr-prefix-path" d="${path(points.slice(0,edit.anchor+1))}"/>`;
       points.forEach((v,i)=>{const a=svgPoint(v);content+=`<circle class="rr-waypoint ${i<=edit.anchor?'rr-fixed':''}" cx="${a.x}" cy="${a.y}" r="${(i===selected?7:3.5)*scale}"/>`;});
       content += `<circle class="rr-target-ring" cx="${target.x}" cy="${target.y}" r="${15*scale}"/>${renderGlyph(target.x,target.y,editOrientation(edit,true),scale,true)}${renderGlyph(p.x,p.y,orientation,scale,false)}<circle class="rr-selected-ring" cx="${p.x}" cy="${p.y}" r="${12*scale}"/>`;
-      if (operation==='orientation' && !matched.orientation) {
+      if (phase==='editing' && operation==='orientation' && !matched.orientation) {
         const h=handle();content+=`<circle class="rr-rotation-ring" cx="${p.x}" cy="${p.y}" r="${h.radius}"/><line class="rr-rotation-arm" x1="${p.x}" y1="${p.y}" x2="${h.x}" y2="${h.y}"/><circle data-rotation-handle data-axis="${axis}" class="rr-rotation-handle" cx="${h.x}" cy="${h.y}" r="${9*scale}"/>`;
       }
       const offset=viewOffset();
@@ -167,7 +199,7 @@
       const task=currentTask(),edit=currentEdit(),editing=isEditing();
       $$('.rr-task-tabs button').forEach((b,i)=>{b.setAttribute('aria-selected',String(i===taskIndex));b.tabIndex=i===taskIndex?0:-1;});
       renderStatus();
-      svg.toggleAttribute('hidden',phase!=='editing');frame.hidden=!editing;
+      svg.toggleAttribute('hidden',!(phase==='editing'||phase==='matched'&&!frameReady));frame.hidden=!(editing||phase==='resuming')||!frameReady;
       $$('.rr-operations button').forEach(b=>{b.setAttribute('aria-pressed',String(operation===b.dataset.operation));b.disabled=!editing||matched[b.dataset.operation];});
       $('.rr-axis-controls').hidden=operation!=='orientation'||!editing;
       $$('.rr-axis-controls button').forEach(b=>{b.setAttribute('aria-pressed',String(axis===b.dataset.axis));b.disabled=phase!=='editing'||matched.orientation;});
@@ -192,12 +224,12 @@
       cancelAsync();taskIndex=index;editIndex=0;resetEditState();zoom=1;pan=0;zoomFocus=[.5,.5];phase='ready';failedMessage='';
       video.removeAttribute('src');video.load();video.poster=currentTask().poster||currentEdit().pauseFrame;
       video.setAttribute('aria-label',`${currentTask().title}: recorded robot execution`);
-      frame.removeAttribute('src');$('.rr-target-image img').src=currentTask().poster||currentEdit().pauseFrame;render();
+      $('.rr-target-image img').src=currentTask().poster||currentEdit().pauseFrame;render();
     }
     async function pauseForEdit() {
       if (phase!=='playing') return;
       clearWatcher();video.pause();const run=epoch;phase='editing';resetEditState();
-      frame.src=currentEdit().pauseFrame;$('.rr-target-image img').src=currentEdit().targetFrame;render();
+      showFrame(currentEdit().pauseFrame);$('.rr-target-image img').src=currentEdit().targetFrame;render();
       announce(`Edit trajectory. ${currentTask().title}, edit ${editIndex+1}. Match position and orientation.`);
       await seekTo(currentEdit().pauseTime,run);
       if(run===epoch&&isEditing())svg.focus({preventScroll:true});
@@ -224,6 +256,7 @@
     }
     async function start() {
       cancelAsync();editIndex=0;resetEditState();zoom=1;pan=0;zoomFocus=[.5,.5];const run=epoch;phase='starting';render();
+      preloadTaskFrames();
       video.src=currentTask().video;video.preload='auto';const metadata=eventOnce('loadedmetadata');video.load();
       if(!await metadata){if(run===epoch)failure('The recording could not be loaded. Choose Start video to retry.');return;}
       if(run!==epoch||destroyed)return;
@@ -239,7 +272,7 @@
     function pausePlayback() {
       if(phase==='playing'){clearWatcher();video.pause();phase='paused';render();}
       else if(phase==='starting'){cancelAsync();phase='ready';render();}
-      else if(phase==='resuming'){cancelAsync();phase='matched';render();}
+      else if(phase==='resuming'){cancelAsync();phase='matched';showFrame(currentEdit().targetFrame);render();}
     }
     function primary() {
       if(['ready','complete','error'].includes(phase))start();
@@ -266,7 +299,7 @@
     }
     function completeMatch() {
       const edit=currentEdit();points=clone(edit.targetWaypoints);orientation=editOrientation(edit,true);
-      matched={position:true,orientation:true};hand=null;frame.src=edit.targetFrame;phase='matched';
+      matched={position:true,orientation:true};hand=null;phase='matched';showFrame(edit.targetFrame);
       announce('Both targets matched. Resume action is now available.');
     }
     function alignToTarget() {
@@ -350,7 +383,7 @@
         chooseTask(0);return true;
       }catch(error){if(!destroyed&&error.name!=='AbortError'){phase='error';failedMessage='Recorded tasks could not be loaded. Reload the page to try again.';render();$('[data-action="primary"]').disabled=true;}return false;}
     })();
-    const api={ready,pausePlayback,restart:()=>{if(tasks.length)chooseTask(taskIndex);},getState:()=>clone({phase,task:currentTask()?.id,editIndex,operation,points,orientation,axis,matched,touched,zoom,pan,zoomFocus,viewOffset:viewOffset(),videoTime:video.currentTime}),destroy(){if(destroyed)return;cancelAsync();destroyed=true;abort.abort();resizeObserver?.disconnect();visibilityObserver?.disconnect();video.removeAttribute('src');video.load();container.replaceChildren();container.classList.remove('real-robot-demo');delete container.dataset.phase;delete container.dataset.operation;instances.delete(container);}};
+    const api={ready,pausePlayback,restart:()=>{if(tasks.length)chooseTask(taskIndex);},getState:()=>clone({phase,task:currentTask()?.id,editIndex,operation,points,orientation,axis,matched,touched,zoom,pan,zoomFocus,viewOffset:viewOffset(),videoTime:video.currentTime}),destroy(){if(destroyed)return;cancelAsync();destroyed=true;decodedFrames.clear();abort.abort();resizeObserver?.disconnect();visibilityObserver?.disconnect();video.removeAttribute('src');video.load();container.replaceChildren();container.classList.remove('real-robot-demo');delete container.dataset.phase;delete container.dataset.operation;instances.delete(container);}};
     instances.set(container,api);return api;
   }
   mountRealRobotDemo.validateScenes=validateScenes;
