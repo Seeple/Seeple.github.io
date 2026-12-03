@@ -8,4 +8,18 @@
 @container(max-width:470px){.real-robot-demo .rr-task-tabs{gap:6px}.real-robot-demo .rr-task-tabs button{flex:1;font-size:12px;min-height:46px;padding:8px}.real-robot-demo .rr-view-controls{left:7px;top:7px;gap:5px;max-width:calc(100% - 14px)}.real-robot-demo .rr-view-controls span{font-size:11px;padding:0 3px}.real-robot-demo .rr-view-controls button{min-height:31px;width:30px;font-size:18px}.real-robot-demo .rr-prompt{font-size:12px;padding:5px 8px;bottom:8px;left:8px;max-width:calc(100% - 16px)}.real-robot-demo .rr-controls{gap:10px}.real-robot-demo .rr-operations,.real-robot-demo .rr-play-controls{flex:1;min-width:0}.real-robot-demo .rr-controls button{font-size:12px;padding:8px 9px;flex:1;min-height:42px}.real-robot-demo .rr-play-controls{justify-content:flex-end}.real-robot-demo .rr-hint{font-size:13px}.real-robot-demo .rr-reference{grid-template-columns:105px minmax(0,1fr);gap:3px 12px;padding:12px}.real-robot-demo .rr-reference h4{font-size:15px}.real-robot-demo .rr-edit-number{font-size:10px;margin-bottom:8px}.real-robot-demo .rr-checklist strong{font-size:13px}.real-robot-demo .rr-match-detail{font-size:11px}.real-robot-demo .rr-check-icon{width:22px;height:22px;font-size:11px}.real-robot-demo .rr-footer p{font-size:11px}}
 @media(prefers-reduced-motion:reduce){.real-robot-demo *{transition:none!important;scroll-behavior:auto!important}}
 
+.real-robot-demo .rr-axis-guidance{display:grid;gap:8px;margin-top:13px;grid-column:1/-1}
+.real-robot-demo .rr-axis-guide{border:1px solid #c9887d;border-left:3px solid #a02d26;background:#fff4f0;border-radius:5px;padding:9px 10px;color:#922d24;min-width:0}
+.real-robot-demo .rr-axis-guide.rr-axis-done{border-color:#94b29b;border-left-color:#286a42;background:#f0f7ee;color:#286a42}
+.real-robot-demo .rr-axis-guide-heading{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.real-robot-demo .rr-axis-guide-heading button{border:0;background:transparent;color:inherit;font-size:12px;font-weight:700;padding:2px;min-height:28px;text-align:left}
+.real-robot-demo .rr-axis-guide-heading [aria-pressed=true]{text-decoration:underline;text-underline-offset:3px}
+.real-robot-demo [data-axis-status]{font-size:11px;font-weight:650;white-space:nowrap}
+.real-robot-demo .rr-axis-guide p{font-size:12px;line-height:1.5;margin:5px 0 7px;color:inherit}
+.real-robot-demo .rr-axis-nudges{display:flex;gap:6px}
+.real-robot-demo .rr-axis-nudges button{font-size:12px;padding:3px 10px;min-height:32px;flex:1;background:#fffdf8;color:var(--rr-ink)}
+.real-robot-demo [data-trajectory-view=map] .rr-edited-path{stroke-width:3.5}
+.real-robot-demo [data-trajectory-view=map] .rr-selected-ring{stroke:#fff3cf;stroke-width:3}
+@container(min-width:600px) and (max-width:850px){.real-robot-demo .rr-axis-guidance{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
 .real-robot-demo .rr-phase{font-size:13px;font-weight:650;line-height:1.5;margin:0 0 9px;color:#48613b}.real-robot-demo[data-phase=editing] .rr-phase{color:#a02d26}.real-robot-demo .rr-align{display:block;width:100%;margin-top:16px;background:#fdfbf5;font-size:13px;font-weight:650}.real-robot-demo .rr-axis-controls{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:12px}.real-robot-demo .rr-axis-controls>span{font-size:12px;margin-right:3px;color:var(--rr-muted)}.real-robot-demo .rr-axis-controls button{font-size:12px;min-height:36px;padding:7px 10px}.real-robot-demo .rr-axis-controls [aria-pressed=true]{border-color:var(--rr-clay);background:#ede2da;color:#773925;font-weight:650}.real-robot-demo .arise-gripper-3d{filter:drop-shadow(0 1px 1px #20140e66)}.real-robot-demo .arise-axes-3d{filter:drop-shadow(0 1px 1px #fff7e6bb)}
